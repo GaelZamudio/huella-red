@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block c %}
+<h1>{{ title }} · {{ {'nuevo':'Registrar','editar':'Editar','eliminar':'Eliminar'}[action] }}</h1>
+<form method="post" class="card"><input type="hidden" name="_csrf" value="{{ csrf }}">
+{% if action == 'eliminar' %}
+<p>Confirma el registro que deseas eliminar. También se eliminarán los detalles dependientes que el esquema marque en cascada.</p>
+<dl>{% for k,v in row.items() %}<dt>{{ k.replace('_',' ') }}</dt><dd>{{ v if v is not none else '—' }}</dd>{% endfor %}</dl>
+{% else %}
+{% if parent_label %}<label>{{ parent_label }}<select name="parent" required><option value="">Selecciona…</option>
+{% for key, label in parents.items() %}<option value="{{ key }}" {{ 'selected' if values.get('parent') == key }}>{{ label }}</option>{% endfor %}
+</select></label>{% endif %}
+{% for f in fields %}{% set value = values.get(f.name) %}<label>{{ f.name.replace('_',' ') }}
+{% if f.choices %}
+<select name="{{ f.name }}" {{ 'required' if f.required }}><option value="">{{ 'Predeterminado' if f.has_default else 'Selecciona…' }}</option>
+{% for option in f.choices %}<option value="{{ option }}" {{ 'selected' if value is not none and value|string|lower == option }}>{{ 'Sí' if option == 'true' else 'No' if option == 'false' else option.replace('_',' ') }}</option>{% endfor %}</select>
+{% elif f.options is defined %}
+<select name="{{ f.name }}" {{ 'required' if f.required }}><option value="">Selecciona…</option>
+{% for option in f.options %}<option value="{{ option.id }}" {{ 'selected' if value|string == option.id|string }}>{{ option.label }} (#{{ option.id }})</option>{% endfor %}</select>
+{% else %}
+<input name="{{ f.name }}" type="{{ f.kind }}" value="{{ value|string|replace(' ','T') if value is not none and f.kind == 'datetime-local' else value if value is not none else '' }}" {{ 'required' if f.required }} {% if f.length %}maxlength="{{ f.length }}"{% endif %}>
+{% endif %}</label>{% endfor %}{% endif %}
+<button>{{ 'Confirmar eliminación' if action == 'eliminar' else 'Guardar' }}</button>
+<a href="{{ url_for('registros',table=table) }}">Cancelar</a></form>
+{% endblock %}

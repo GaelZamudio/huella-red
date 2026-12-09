@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block c %}
+<div class="cab"><h1>{{ title }}</h1>
+{% if rol != 'consulta' and allow_create %}
+<a class="btn" href="{{ url_for(create_view) if create_view else url_for('registro_form',table=table,action='nuevo') }}">{{ 'Ir a solicitudes' if table == 'adopcion' else 'Registrar' }}</a>
+{% endif %}</div>
+{% if related %}<p class="chips">{% for slug, label in related.items() %}<a href="{{ url_for('registros',table=slug) }}">{{ label }}</a>{% endfor %}</p>{% endif %}
+<form class="filtros" method="get"><label>Buscar en los registros<input name="q" value="{{ q }}"></label><button>Buscar</button></form>
+{% if rows %}
+<div class="card tabla"><table><thead><tr>{% for name in rows[0] %}<th>{{ name.replace('_',' ') }}</th>{% endfor %}
+{% if rol != 'consulta' %}<th>Acciones</th>{% endif %}</tr></thead><tbody>
+{% for row in rows %}<tr>{% for value in row.values() %}<td>{{ '—' if value is none else 'Sí' if value is sameas true else 'No' if value is sameas false else value }}</td>{% endfor %}
+{% if rol != 'consulta' %}<td>{% set key = dict() %}{% for k in keys %}{% set _ = key.update({k:row[k]}) %}{% endfor %}
+{% if table not in ('hogar_especie','rescate_rescatista') %}<a href="{{ url_for('registro_form',table=table,action='editar',**key) }}">Editar</a>{% endif %}
+{% if allow_delete %}<a href="{{ url_for('registro_form',table=table,action='eliminar',**key) }}">Eliminar</a>{% endif %}</td>{% endif %}</tr>{% endfor %}
+</tbody></table></div>{% else %}<p class="card">Sin resultados.</p>{% endif %}
+<nav class="chips">{% if page > 1 %}<a href="{{ url_for('registros',table=table,q=q,pagina=page-1) }}">Anterior</a>{% endif %}
+{% if more %}<a href="{{ url_for('registros',table=table,q=q,pagina=page+1) }}">Siguiente</a>{% endif %}</nav>
+{% endblock %}

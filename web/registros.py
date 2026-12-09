@@ -1,4 +1,5 @@
 """Table-backed forms for the academic model. Each request uses the active DB role."""
+import json
 from flask import abort, flash, redirect, render_template, request, session, url_for
 import psycopg
 from psycopg import sql
@@ -30,6 +31,7 @@ CREATE_VIEWS = {"rescate": "rescate_nuevo", "animal": "animal_nuevo",
                 "solicitud_adopcion": "solicitudes", "adopcion": "solicitudes"}
 SUBTYPES = {"perro", "gato", "otro"}
 AUTO_IDS = {"zona", "persona", "hogar_temporal", "clinica", "vacuna"}
+NUMBERED_DETAILS = {"atencion_medica", "seguimiento"}
 APP_DELETE = {"rescate_rescatista", "hogar_especie", "solicitud_adopcion"}
 CHOICES = {
     "especie": ("perro", "gato", "otro"), "especie_destino": ("perro", "gato", "otro"),
@@ -40,6 +42,39 @@ CHOICES = {
 }
 TYPES = {"clinica": ("publica", "privada", "universitaria", "asociacion_civil"),
          "atencion_medica": ("consulta", "vacunacion", "cirugia", "tratamiento")}
+LOOKUPS = {
+    "id_animal": "SELECT id_animal AS id, COALESCE(nombre, especie::text) AS label FROM animal",
+    "id_hogar": "SELECT id_hogar AS id, COALESCE(alias, calle) AS label FROM hogar_temporal",
+    "id_rescate": "SELECT id_rescate AS id, descripcion_lugar AS label FROM rescate",
+    "id_zona": "SELECT id_zona AS id, concat_ws(', ', colonia, municipio) AS label FROM zona",
+    "id_clinica": "SELECT id_clinica AS id, nombre AS label FROM clinica",
+    "id_vacuna": "SELECT id_vacuna AS id, concat_ws(' · ', nombre, especie_destino) AS label FROM vacuna",
+}
+LOOKUPS["id_madre"] = LOOKUPS["id_animal"]
+PERSON_ROLES = {"estancia": "rescatista", "rescate_rescatista": "rescatista",
+                "seguimiento": "adoptante", "atencion_medica": "veterinario"}
+
+
+def parent_options(conn, table):
+    if table == "seguimiento":
+        columns = ("id_animal", "id_persona", "fecha_adopcion")
+        rows = conn.execute("""
+            SELECT d.*, concat_ws(' · ', a.nombre, p.nombres, p.ap_paterno, d.fecha_adopcion) AS label
+            FROM adopcion d JOIN animal a USING (id_animal) JOIN persona p USING (id_persona)
+            ORDER BY fecha_adopcion DESC, d.id_animal
+        """).fetchall()
+        label = "Adopción"
+    elif table in ("vacunacion", "cirugia", "tratamiento"):
+        columns = ("id_animal", "num_atencion")
+        rows = conn.execute("""
+            SELECT m.*, concat_ws(' · ', a.nombre, m.fecha, m.num_atencion) AS label
+            FROM atencion_medica m JOIN animal a USING (id_animal)
+            WHERE m.tipo = %s ORDER BY m.fecha DESC, m.id_animal, m.num_atencion
+        """, (table,)).fetchall()
+        label = "Atención médica"
+    else:
+        return (), "", {}
+    return columns, label, {json.dumps([str(r[k]) for k in columns]): r["label"] for r in rows}
 
 
 def access(table):
@@ -66,6 +101,20 @@ def key_values(table):
         return [request.args[k] for k in KEYS[table]]
     except KeyError:
         abort(400)
+
+
+def assign_number(conn, table, values):
+    keys = KEYS[table]
+    number = keys[-1]
+    scope = keys[:-1]
+    lock_name = ":".join([table, *(str(values[k]) for k in scope)])
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (lock_name,))
+    query = sql.SQL("SELECT COALESCE(MAX({}), 0) + 1 AS id FROM {}").format(
+        sql.Identifier(number), sql.Identifier(table))
+    if scope:
+        query += sql.SQL(" WHERE ") + sql.SQL(" AND ").join(
+            sql.SQL("{} = %s").format(sql.Identifier(k)) for k in scope)
+    values[number] = conn.execute(query, [values[k] for k in scope]).fetchone()["id"]
 
 
 @app.get("/registros/<table>")
@@ -95,6 +144,8 @@ def fields_for(conn, table, editing):
         WHERE table_schema = 'public' AND table_name = %s ORDER BY ordinal_position
     """, (table,)).fetchall()
     hidden = set(KEYS[table]) if editing or table in AUTO_IDS else set()
+    if table in NUMBERED_DETAILS:
+        hidden.add(KEYS[table][-1])
     if table == "animal":
         hidden.update(("especie", "estado_actual"))
     if table == "solicitud_adopcion":
@@ -108,6 +159,13 @@ def fields_for(conn, table, editing):
             f["choices"] = ("true", "false")
         f["kind"] = {"integer": "number", "date": "date",
                      "timestamp without time zone": "datetime-local"}.get(f["data_type"], "text")
+        lookup = LOOKUPS.get(name)
+        if name == "id_persona":
+            lookup = "SELECT p.id_persona AS id, concat_ws(' ', nombres, ap_paterno, ap_materno) AS label FROM persona p"
+            if table in PERSON_ROLES:
+                lookup += " JOIN " + PERSON_ROLES[table] + " USING (id_persona)"
+        if lookup:
+            f["options"] = conn.execute(lookup + " ORDER BY label, id").fetchall()
         yield f
 
 
@@ -116,6 +174,8 @@ def fields_for(conn, table, editing):
 def registro_form(table, action):
     title = access(table)
     if action not in ("nuevo", "editar", "eliminar"):
+        abort(404)
+    if action == "editar" and table in ("hogar_especie", "rescate_rescatista"):
         abort(404)
     if session["rol"] == "consulta" or (action == "eliminar" and not can_delete(table)):
         abort(403)
@@ -134,6 +194,8 @@ def registro_form(table, action):
             if row is None:
                 abort(404)
         fields = list(fields_for(conn, table, editing))
+        parent_keys, parent_label, parents = ((), "", {}) if editing else parent_options(conn, table)
+        fields = [f for f in fields if f["name"] not in parent_keys]
         if request.method == "POST":
             try:
                 if action == "eliminar":
@@ -141,6 +203,11 @@ def registro_form(table, action):
                         target, key_filter(table)), key)
                 else:
                     values = {}
+                    if parent_keys:
+                        selected = request.form.get("parent", "")
+                        if selected not in parents:
+                            raise ValueError("Selecciona un registro relacionado válido.")
+                        values.update(zip(parent_keys, json.loads(selected)))
                     for field in fields:
                         name = field["name"]
                         value = request.form.get(name, "").strip()
@@ -159,12 +226,16 @@ def registro_form(table, action):
                         result = conn.execute(sql.SQL("UPDATE {} SET {} WHERE {}").format(
                             target, assignments, key_filter(table)), [*values.values(), *key])
                     else:
-                        if table in AUTO_IDS:
-                            column = KEYS[table][0]
-                            conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (table,))
-                            values[column] = conn.execute(sql.SQL(
-                                "SELECT COALESCE(MAX({}), 0) + 1 AS id FROM {}"
-                            ).format(sql.Identifier(column), target)).fetchone()["id"]
+                        if table in AUTO_IDS or table in NUMBERED_DETAILS:
+                            assign_number(conn, table, values)
+                        if table == "vacunacion" and not values["fecha_proxima_dosis"]:
+                            next_dose = conn.execute("""
+                                SELECT m.fecha + v.intervalo_refuerzo_dias AS fecha
+                                FROM atencion_medica m CROSS JOIN vacuna v
+                                WHERE m.id_animal=%s AND m.num_atencion=%s AND v.id_vacuna=%s
+                            """, (values["id_animal"], values["num_atencion"],
+                                  values["id_vacuna"])).fetchone()
+                            values["fecha_proxima_dosis"] = next_dose["fecha"] if next_dose else None
                         placeholders = sql.SQL(", ").join(sql.Placeholder() for _ in values)
                         result = conn.execute(sql.SQL("INSERT INTO {} ({}) VALUES ({})").format(
                             target, identifiers(values), placeholders), list(values.values()))
@@ -179,4 +250,4 @@ def registro_form(table, action):
                 return redirect(url_for("registros", table=table))
     return render_template("registro_form.html", title=title, table=table, action=action,
                            fields=fields, values=request.form if request.method == "POST" else row,
-                           row=row)
+                           row=row, parent_label=parent_label, parents=parents)
