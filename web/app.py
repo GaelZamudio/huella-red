@@ -161,12 +161,17 @@ def panel():
                            por_estado=por_estado)
 
 
-@app.get("/m/<slug>")
-@login_requerido
-def modulo(slug):
+def pagina_autorizada(slug):
     p = PAGINAS.get(slug) or abort(404)
     if session["rol"] not in p["roles"]:
         abort(403)
+    return p
+
+
+@app.get("/m/<slug>")
+@login_requerido
+def modulo(slug):
+    p = pagina_autorizada(slug)
     filas = []
     if p["tabla"]:
         try:

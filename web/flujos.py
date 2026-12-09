@@ -5,7 +5,7 @@ from flask import abort, flash, redirect, render_template, request, url_for
 import psycopg
 from psycopg import sql
 
-from app import TIPOS_INGRESO, app, conectar, login_requerido, msg
+from app import TIPOS_INGRESO, app, conectar, login_requerido, msg, pagina_autorizada
 
 ESTADOS = ["rescatado", "en_atencion", "en_hogar_temporal", "disponible_adopcion", "adoptado", "fallecido"]
 ESPECIES = ["perro", "gato", "otro"]
@@ -156,6 +156,7 @@ def animal_estado(id):
 @app.get("/m/solicitud_adopcion")
 @login_requerido
 def solicitudes():
+    pagina_autorizada("solicitud_adopcion")
     est = request.args.get("estado", "")
     filas = leer("""
         SELECT s.id_animal, s.id_persona, s.fecha_solicitud, s.estado, s.observaciones,
@@ -172,6 +173,7 @@ def solicitudes():
 @app.post("/m/solicitud_adopcion/nueva")
 @login_requerido
 def solicitud_nueva():
+    pagina_autorizada("solicitud_adopcion")
     f = request.form
     return ejecutar(lambda c: c.execute(
         "INSERT INTO solicitud_adopcion (id_animal, id_persona, observaciones) VALUES (%s,%s,%s)",
@@ -182,6 +184,7 @@ def solicitud_nueva():
 @app.post("/m/solicitud_adopcion/resolver")
 @login_requerido
 def solicitud_resolver():
+    pagina_autorizada("solicitud_adopcion")
     f = request.form
     animal_, persona, fecha, accion = int(f["id_animal"]), int(f["id_persona"]), f["fecha"], f["accion"]
 
