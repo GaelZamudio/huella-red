@@ -1,7 +1,10 @@
 """Flujos de negocio: rescates, animales y solicitudes de adopcion.
 Se importa desde app.py. Estas rutas tienen prioridad sobre el listado generico /m/<slug>.
 """
-from flask import abort, flash, redirect, render_template, request, url_for
+import csv
+from io import StringIO
+
+from flask import Response, abort, flash, redirect, render_template, request, url_for
 import psycopg
 from psycopg import sql
 
@@ -9,6 +12,34 @@ from app import TIPOS_INGRESO, app, conectar, login_requerido, msg, pagina_autor
 
 ESTADOS = ["rescatado", "en_atencion", "en_hogar_temporal", "disponible_adopcion", "adoptado", "fallecido"]
 ESPECIES = ["perro", "gato", "otro"]
+
+
+@app.get("/m/reportes")
+@login_requerido
+def reportes():
+    pagina_autorizada("reportes")
+    especie = request.args.get("especie", "")
+    if especie and especie not in ESPECIES:
+        abort(400)
+    with conectar() as conn:
+        rows = conn.execute("""
+            SELECT z.entidad, z.municipio, z.colonia, a.especie, a.estado_actual,
+                   count(*) AS animales
+            FROM animal a JOIN rescate r USING (id_rescate) JOIN zona z USING (id_zona)
+            WHERE (%s::text = '' OR a.especie::text = %s)
+            GROUP BY z.id_zona, a.especie, a.estado_actual
+            ORDER BY z.entidad, z.municipio, z.colonia, a.especie, a.estado_actual
+        """, (especie, especie)).fetchall()
+    if request.args.get("formato") == "csv":
+        output = StringIO()
+        writer = csv.writer(output)
+        writer.writerow(("Entidad", "Municipio", "Colonia", "Especie", "Estado", "Animales"))
+        for row in rows:
+            writer.writerow("'" + v if isinstance(v, str) and v.lstrip().startswith(
+                ("=", "+", "-", "@")) else v for v in row.values())
+        return Response(output.getvalue(), mimetype="text/csv",
+                        headers={"Content-Disposition": "attachment; filename=animales-por-zona.csv"})
+    return render_template("reportes.html", rows=rows, especie=especie, especies=ESPECIES)
 
 
 def leer(consulta, params=None):

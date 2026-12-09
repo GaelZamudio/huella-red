@@ -28,6 +28,14 @@ Open [HuellaRed on localhost](http://localhost:8000). The `postgres` and `web` s
 3. Open **Solicitudes**. On a fresh database, the seed includes three pending requests. Approve one to create an adoption.
 4. Check **Adopciones** and reopen the animal's profile. The adoption and change of animal status are committed together. This step updates the local demo data.
 
+## Working with records
+
+The module lists support search and pagination. In **Animales**, **Rescates** and **Solicitudes**, use **Ver registros y detalles** to open the underlying records. Forms use existing people, zones, animals and other related records as selectable values. The available actions depend on the active role.
+
+To record a vaccination, create a visit of type `vacunacion` under **Atenciones**, then choose that visit and its vaccine under **Vacunación**. If the next dose date is left blank, the form calculates it from the visit date and the vaccine's booster interval when one is configured.
+
+Under **Reportes**, filter animals by species to see counts by rescue location and current status. **Descargar CSV** exports the same filtered report.
+
 ## Architecture
 
 The browser submits forms to Flask, served by Gunicorn. Flask uses psycopg and explicit SQL to connect to PostgreSQL 17 with the database identity assigned to the active web role. During startup, Compose waits for PostgreSQL, applies the schema and numbered migrations, configures the roles, loads demonstration records, and starts the web service.
