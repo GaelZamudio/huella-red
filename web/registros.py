@@ -1,6 +1,7 @@
 """Table-backed forms for the academic model. Each request uses the active DB role."""
 import json
 from flask import abort, flash, redirect, render_template, request, session, url_for
+from mensajes import FormError
 import psycopg
 from psycopg import sql
 
@@ -51,6 +52,23 @@ LOOKUPS = {
     "id_vacuna": "SELECT id_vacuna AS id, concat_ws(' · ', nombre, especie_destino) AS label FROM vacuna",
 }
 LOOKUPS["id_madre"] = LOOKUPS["id_animal"]
+LABELS = {
+    "id_animal": "Animal", "id_hogar": "Hogar temporal", "id_rescate": "Rescate",
+    "id_zona": "Zona", "id_clinica": "Clínica", "id_vacuna": "Vacuna", "id_madre": "Madre",
+    "id_persona": "Persona", "intervalo_refuerzo_dias": "Intervalo de refuerzo (días)",
+    "especie_destino": "Especie", "fecha_inicio": "Fecha de ingreso", "fecha_fin": "Fecha de salida",
+    "motivo_salida": "Motivo de salida", "fecha_proxima_dosis": "Próxima dosis", "dosis_num": "Dosis",
+    "num_atencion": "N.º de atención", "num_seguimiento": "N.º de seguimiento",
+    "ap_paterno": "Apellido paterno", "ap_materno": "Apellido materno", "telefono": "Teléfono",
+    "capacidad_max": "Capacidad máxima", "cp": "Código postal", "direccion": "Dirección",
+}
+
+
+@app.template_filter("field_label")
+def field_label(name, table):
+    if name == "id_persona" and table in PERSON_ROLES:
+        return PERSON_ROLES[table].capitalize()
+    return LABELS.get(name, name.replace("_", " ").capitalize())
 PERSON_ROLES = {"estancia": "rescatista", "rescate_rescatista": "rescatista",
                 "seguimiento": "adoptante", "atencion_medica": "veterinario"}
 
@@ -187,7 +205,7 @@ def registro_form(table, action):
     key = key_values(table) if editing else []
     target = sql.Identifier(table)
     with conectar() as conn:
-        row = {}
+        row = {"id_animal": request.args.get("animal", "")} if table == "estancia" else {}
         if editing:
             row = conn.execute(sql.SQL("SELECT * FROM {} WHERE {}").format(
                 target, key_filter(table)), key).fetchone()
@@ -206,18 +224,18 @@ def registro_form(table, action):
                     if parent_keys:
                         selected = request.form.get("parent", "")
                         if selected not in parents:
-                            raise ValueError("Selecciona un registro relacionado válido.")
+                            raise FormError("Selecciona un registro relacionado válido.")
                         values.update(zip(parent_keys, json.loads(selected)))
                     for field in fields:
                         name = field["name"]
                         value = request.form.get(name, "").strip()
                         if not value and (field["required"] or (editing and field["has_default"])):
-                            raise ValueError("Completa el campo " + name.replace("_", " ") + ".")
+                            raise FormError("Completa el campo " + name.replace("_", " ") + ".")
                         if value and field["choices"] and value not in field["choices"]:
-                            raise ValueError("Opción inválida en " + name.replace("_", " ") + ".")
+                            raise FormError("Opción inválida en " + name.replace("_", " ") + ".")
                         if field["domain_name"] == "d_telefono" and not (
                                 len(value) == 10 and value.isascii() and value.isdigit()):
-                            raise ValueError("El teléfono debe tener 10 dígitos.")
+                            raise FormError("El teléfono debe tener 10 dígitos.")
                         if value or editing or not field["has_default"]:
                             values[name] = value or None
                     if editing:

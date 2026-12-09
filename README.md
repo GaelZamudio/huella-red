@@ -25,14 +25,16 @@ Open [HuellaRed on localhost](http://localhost:8000). The `postgres` and `web` s
 
 1. Sign in as **Operación** with the password configured in `LOGIN_PASS_APP`.
 2. Open **Rescates** and choose a rescue. In **Animales**, open an animal's profile to see its origin and timeline.
-3. Open **Solicitudes**. On a fresh database, the seed includes three pending requests. Approve one to create an adoption.
+3. Open **Adopciones → Solicitudes**. On a fresh database, the seed includes three pending requests. Approve one to create an adoption.
 4. Check **Adopciones** and reopen the animal's profile. The adoption and change of animal status are committed together. This step updates the local demo data.
 
 ## Working with records
 
 The module lists support search and pagination. In **Animales**, **Rescates** and **Solicitudes**, use **Ver registros y detalles** to open the underlying records. Forms use existing people, zones, animals and other related records as selectable values. The available actions depend on the active role.
 
-To record a vaccination, create a visit of type `vacunacion` under **Atenciones**, then choose that visit and its vaccine under **Vacunación**. If the next dose date is left blank, the form calculates it from the visit date and the vaccine's booster interval when one is configured.
+To record a vaccination, open an animal's profile and choose **Registrar atención → Vacunación**. Select a vaccine or add one to the catalog in the same form, enter the dose number and save. Leaving the next dose date blank uses the vaccine's booster interval when available. The visit and its details are committed together and appear in the animal's timeline. The same form supports consultations, surgery and treatment. Open **Salud** to start a visit without first selecting an animal or to review recent visits across animals.
+
+The animal profile also links to foster placement. Select **Asignar hogar temporal** to start a stay or **Registrar salida del hogar** to update an open stay.
 
 Under **Reportes**, filter animals by species to see counts by rescue location and current status. **Descargar CSV** exports the same filtered report.
 

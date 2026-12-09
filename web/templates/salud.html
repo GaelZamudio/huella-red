@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block c %}
+<div class="cab"><div><h1>Salud</h1><p>Últimas atenciones médicas</p></div>
+{% if rol != 'consulta' %}<a class="btn" href="{{ url_for('nueva_atencion') }}">Registrar atención</a>{% endif %}</div>
+<nav class="chips" aria-label="Catálogos de salud"><a href="{{ url_for('registros',table='vacuna') }}">Catálogo de vacunas</a>
+<a href="{{ url_for('registros',table='clinica') }}">Clínicas</a>
+<a href="{{ url_for('registros',table='atencion_medica') }}">Todos los registros</a></nav>
+{% if rol != 'consulta' %}<details><summary>Consultar detalles por tipo</summary><p class="chips">
+{% for k in ('vacunacion','cirugia','tratamiento') %}<a href="{{ url_for('registros',table=k) }}">{{ titles[k] }}</a>{% endfor %}</p></details>{% endif %}
+<div class="cards">{% for v in visits %}<article class="card"><span class="badge">{{ titles[v.tipo] }}</span>
+<h2><a href="{{ url_for('animal_ficha',id=v.id_animal) }}">{{ v.nombre or 'Animal #' ~ v.id_animal }}</a></h2>
+<time>{{ v.fecha.strftime('%d/%m/%Y') }}</time>{% if v.detalle %}<p>{{ v.detalle }}</p>{% endif %}</article>
+{% else %}<p class="card">Todavía no hay atenciones registradas.</p>{% endfor %}</div>
+{% endblock %}
