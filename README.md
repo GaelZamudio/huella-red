@@ -30,6 +30,8 @@ Open [HuellaRed on localhost](http://localhost:8000). The `postgres` and `web` s
 
 ## Working with records
 
+Recording a return date on an active adoption moves the animal back to **rescatado** in the same transaction. Staff can review the animal before marking it available for adoption again.
+
 The module lists support search and pagination. In **Animales**, **Rescates** and **Solicitudes**, use **Ver registros y detalles** to open the underlying records. Forms use existing people, zones, animals and other related records as selectable values. The available actions depend on the active role.
 
 To record a vaccination, open an animal's profile and choose **Registrar atención → Vacunación**. Select a vaccine or add one to the catalog in the same form, enter the dose number and save. Leaving the next dose date blank uses the vaccine's booster interval when available. The visit and its details are committed together and appear in the animal's timeline. The same form supports consultations, surgery and treatment. Open **Salud** to start a visit without first selecting an animal or to review recent visits across animals.

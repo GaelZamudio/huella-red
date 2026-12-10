@@ -10,6 +10,20 @@ from app import app, conectar
 
 @unittest.skipUnless(os.getenv("HUELLARED_TEST_DB") == "1", "Requires an isolated seeded database")
 class HandoverTest(unittest.TestCase):
+    def test_return_resets_status_once(self):
+        with app.test_request_context():
+            session["rol"] = "app"
+            with conectar() as conn, conn.transaction(force_rollback=True):
+                conn.execute("INSERT INTO adopcion (id_animal,id_persona,fecha_adopcion) VALUES (1,3,CURRENT_DATE)")
+                conn.execute("UPDATE animal SET estado_actual='adoptado' WHERE id_animal=1")
+                update = "UPDATE adopcion SET fecha_devolucion=CURRENT_DATE, motivo_devolucion=%s WHERE id_animal=1"
+                status = "SELECT estado_actual FROM animal WHERE id_animal=1"
+                conn.execute(update, ("Devolución",))
+                self.assertEqual(conn.execute(status).fetchone()["estado_actual"], "rescatado")
+                conn.execute("UPDATE animal SET estado_actual='en_atencion' WHERE id_animal=1")
+                conn.execute(update, ("Motivo corregido",))
+                self.assertEqual(conn.execute(status).fetchone()["estado_actual"], "en_atencion")
+
     def test_stale_form_cannot_create_or_approve_a_request(self):
         client = app.test_client()
         with client.session_transaction() as s:
