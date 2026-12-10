@@ -38,6 +38,8 @@ To record a vaccination, open an animal's profile and choose **Registrar atenci√
 
 The animal profile also links to foster placement. Select **Asignar hogar temporal** to start a stay or **Registrar salida del hogar** to update an open stay.
 
+Each open stay occupies one place. PostgreSQL checks the home's active status and capacity on admission or reopening. Recording a departure frees the place. A capacity change must accommodate all current residents.
+
 Under **Reportes**, filter animals by species to see counts by rescue location and current status. **Descargar CSV** exports the same filtered report.
 
 ## Architecture
