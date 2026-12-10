@@ -1,5 +1,6 @@
 """Exercise atomic medical visits with the permissions used by the web UI."""
 import os
+from datetime import date, timedelta
 import unittest
 from uuid import uuid4
 
@@ -16,7 +17,8 @@ class MedicalVisitTest(unittest.TestCase):
             s.update(rol="app", _csrf=self.token)
 
     def save(self, kind, **values):
-        values.update(tipo=kind, id_animal="3", fecha="2026-11-01", _csrf=self.token)
+        values.setdefault("fecha", (date.today() - timedelta(days=1)).isoformat())
+        values.update(tipo=kind, id_animal="3", _csrf=self.token)
         return self.client.post("/salud/nueva", data=values, follow_redirects=True)
 
     def test_inline_vaccine_and_duplicate_rollback(self):
@@ -24,7 +26,7 @@ class MedicalVisitTest(unittest.TestCase):
         self.assertIn(b"/salud/nueva?animal=3", self.client.get("/m/animal/3").data)
         page = self.save("vacunacion", id_vacuna="nueva", nombre_vacuna=vaccine, intervalo="30", dosis_num="1")
         self.assertIn(vaccine.encode(), page.data)
-        self.assertIn(b"01/12/2026", page.data)
+        self.assertIn((date.today() + timedelta(days=29)).strftime("%d/%m/%Y").encode(), page.data)
         with app.test_request_context():
             session["rol"] = "app"
             with conectar() as conn:
@@ -37,6 +39,13 @@ class MedicalVisitTest(unittest.TestCase):
                 self.assertIn(b"Conservar esto", error.data)
                 self.assertNotIn(b"uq_vacunacion_dosis", error.data)
                 self.assertEqual(before, conn.execute(count).fetchone())
+
+    def test_past_next_dose_is_rejected_even_when_calculated(self):
+        for next_date in ("2000-01-02", ""):
+            with self.subTest(next_date=next_date):
+                result = self.save("vacunacion", id_vacuna="nueva", nombre_vacuna=self.token,
+                                   intervalo="1", fecha="2000-01-01", proxima=next_date, dosis_num="1")
+                self.assertIn("La próxima dosis debe ser hoy o después".encode(), result.data)
 
     def test_other_visit_types_and_read_only_access(self):
         for kind, values, expected in [

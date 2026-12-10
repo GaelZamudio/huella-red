@@ -2,6 +2,7 @@
 {% macro input(name, label, type='text', maxlength=none, default='', optional=false) %}
 <label>{{ label }}<input name="{{ name }}" type="{{ type }}" value="{{ f.get(name,default) }}"
 {% if maxlength %} maxlength="{{ maxlength }}"{% endif %}{% if type=='number' %} min="1"{% endif %}
+{% if name=='proxima' %} min="{{ schedule_today }}"{% endif %}
 {% if not optional %} required{% endif %}></label>{% endmacro %}
 <p><a href="{{ url_for('salud') }}">← Salud</a></p><h1>Registrar atención</h1>
 <form method="post" class="card" id="visit"><input type="hidden" name="_csrf" value="{{ csrf }}">

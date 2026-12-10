@@ -73,6 +73,7 @@ def nueva_atencion():
     animal = form.get("id_animal") if request.method == "POST" else request.args.get("animal", "")
     with conectar() as conn:
         animals = conn.execute("SELECT id_animal, nombre, especie FROM animal ORDER BY nombre, id_animal").fetchall()
+        schedule_today = conn.execute("SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'America/Mexico_City')::date AS day").fetchone()["day"]
         vaccines = conn.execute("SELECT * FROM vacuna ORDER BY nombre, especie_destino").fetchall()
         vets = conn.execute("SELECT id_persona, concat_ws(' ', nombres, ap_paterno) AS nombre FROM veterinario "
                             "JOIN persona USING (id_persona) ORDER BY nombre").fetchall()
@@ -110,4 +111,5 @@ def nueva_atencion():
                 flash("Atención registrada en el historial.")
                 return redirect(url_for("animal_ficha", id=int(animal)))
     return render_template("atencion.html", f=form, animal=animal, animals=animals, vaccines=vaccines,
-                           vets=vets, clinics=clinics, titles=TITLES, today=date.today().isoformat())
+                           vets=vets, clinics=clinics, titles=TITLES, today=date.today().isoformat(),
+                           schedule_today=schedule_today)

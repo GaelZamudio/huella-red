@@ -9,6 +9,7 @@ class FormError(ValueError):
 
 
 CONSTRAINTS = {
+    "ck_next_dose_schedule": "La próxima dosis debe ser hoy o después. Si el refuerzo calculado ya venció, elige una nueva fecha.",
     "uq_vacunacion_dosis": "Este animal ya tiene registrada esa dosis de la vacuna. Revisa su historial.",
     "uq_vacuna_nombre_especie": "Esa vacuna ya existe para esta especie. Selecciónala del catálogo.",
     "ck_atencion_fecha_no_futura": "La fecha de la atención debe ser hoy o anterior.",
