@@ -9,6 +9,24 @@ from app import app, conectar
 
 @unittest.skipUnless(os.getenv("HUELLARED_TEST_DB") == "1", "Requires an isolated seeded database")
 class FosterCapacityTest(unittest.TestCase):
+    def test_species_list_on_admission_and_reopening(self):
+        with app.test_request_context():
+            session["rol"] = "app"
+            with conectar() as conn, conn.transaction(force_rollback=True):
+                admit = """INSERT INTO estancia (id_animal,id_hogar,id_persona,fecha_inicio)
+                           VALUES (%s,1,1,CURRENT_DATE)"""
+                conn.execute(admit, (3,))  # A cat in an unrestricted home.
+                conn.execute("INSERT INTO hogar_especie VALUES (1,'perro')")
+                conn.execute(admit, (1,))  # A dog on the list.
+                conn.execute("UPDATE estancia SET fecha_fin=CURRENT_DATE WHERE id_animal=3")
+                reopen = "UPDATE estancia SET fecha_fin=NULL WHERE id_animal=3"
+                for query, args in [(admit, (4,)), (reopen, ())]:
+                    with self.assertRaises(psycopg.errors.CheckViolation) as failure, conn.transaction():
+                        conn.execute(query, args)
+                    self.assertEqual(failure.exception.diag.constraint_name, "ck_foster_species")
+                conn.execute("DELETE FROM hogar_especie WHERE id_hogar=1")
+                conn.execute(reopen)
+
     def test_last_place_and_reopening_a_stay(self):
         with app.test_request_context():
             session["rol"] = "app"

@@ -40,6 +40,8 @@ The animal profile also links to foster placement. Select **Asignar hogar tempor
 
 Each open stay occupies one place. PostgreSQL checks the home's active status and capacity on admission or reopening. Recording a departure frees the place. A capacity change must accommodate all current residents.
 
+A foster home with an empty species list accepts any species. When the list has entries, new admissions, transfers into the home and reopened stays must match one of them. Removing the last entry makes the home unrestricted again.
+
 Under **Reportes**, filter animals by species to see counts by rescue location and current status. **Descargar CSV** exports the same filtered report.
 
 ## Architecture
