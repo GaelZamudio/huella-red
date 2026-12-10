@@ -206,15 +206,25 @@ def solicitudes():
     return render_template("solicitudes.html", filas=filas, estado=est, animales=animales_, adoptantes=adoptantes)
 
 
+def exigir_disponibilidad(c, animal):
+    disponible = c.execute("SELECT id_animal FROM animal WHERE id_animal = %s "
+                           "AND estado_actual = 'disponible_adopcion' FOR UPDATE", (animal,)).fetchone()
+    if not disponible:
+        raise FormError("El animal ya no está disponible para adopción.")
+
+
 @app.post("/m/solicitud_adopcion/nueva")
 @login_requerido
 def solicitud_nueva():
     pagina_autorizada("solicitud_adopcion")
     f = request.form
-    return ejecutar(lambda c: c.execute(
-        "INSERT INTO solicitud_adopcion (id_animal, id_persona, observaciones) VALUES (%s,%s,%s)",
-        (int(f["id_animal"]), int(f["id_persona"]), f.get("observaciones") or None)),
-        "Solicitud registrada.", url_for("solicitudes"))
+    def registrar(c):
+        animal = int(f["id_animal"])
+        exigir_disponibilidad(c, animal)
+        c.execute("INSERT INTO solicitud_adopcion (id_animal, id_persona, observaciones) VALUES (%s,%s,%s)",
+                  (animal, int(f["id_persona"]), f.get("observaciones") or None))
+
+    return ejecutar(registrar, "Solicitud registrada.", url_for("solicitudes"))
 
 
 @app.post("/m/solicitud_adopcion/resolver")
@@ -222,9 +232,14 @@ def solicitud_nueva():
 def solicitud_resolver():
     pagina_autorizada("solicitud_adopcion")
     f = request.form
-    animal_, persona, fecha, accion = int(f["id_animal"]), int(f["id_persona"]), f["fecha"], f["accion"]
+    accion = f.get("accion")
+    if accion not in ("aprobar", "rechazar"):
+        abort(400)
 
     def resolver(c):
+        animal_, persona, fecha = int(f["id_animal"]), int(f["id_persona"]), f["fecha"]
+        if accion == "aprobar":
+            exigir_disponibilidad(c, animal_)
         nuevo = "aprobada" if accion == "aprobar" else "rechazada"
         if not c.execute("UPDATE solicitud_adopcion SET estado = %s WHERE id_animal = %s AND id_persona = %s "
                          "AND fecha_solicitud = %s AND estado = 'pendiente'", (nuevo, animal_, persona, fecha)).rowcount:

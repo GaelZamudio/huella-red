@@ -10,6 +10,30 @@ from app import app, conectar
 
 @unittest.skipUnless(os.getenv("HUELLARED_TEST_DB") == "1", "Requires an isolated seeded database")
 class HandoverTest(unittest.TestCase):
+    def test_stale_form_cannot_create_or_approve_a_request(self):
+        client = app.test_client()
+        with client.session_transaction() as s:
+            s.update(rol="app", _csrf="test")
+        with app.test_request_context():
+            session["rol"] = "app"
+            with conectar() as conn, conn.transaction(force_rollback=True):
+                @contextmanager
+                def connection():
+                    with conn.transaction():
+                        yield conn
+
+                conn.execute("UPDATE animal SET estado_actual='en_atencion' WHERE id_animal=1")
+                form = dict(id_animal=1, id_persona=3, fecha="2026-11-10", _csrf="test")
+                with patch("flujos.conectar", connection):
+                    client.post("/m/solicitud_adopcion/nueva", data=dict(form, id_persona=4))
+                    client.post("/m/solicitud_adopcion/resolver", data=dict(form, accion="aprobar"))
+                    requests = conn.execute("SELECT estado FROM solicitud_adopcion WHERE id_animal=1").fetchall()
+                    self.assertEqual(requests, [{"estado": "pendiente"}])
+                    self.assertIsNone(conn.execute("SELECT 1 FROM adopcion WHERE id_animal=1").fetchone())
+                    client.post("/m/solicitud_adopcion/resolver", data=dict(form, accion="rechazar"))
+                    self.assertEqual(conn.execute("SELECT estado FROM solicitud_adopcion WHERE id_animal=1")
+                                     .fetchone()["estado"], "rechazada")
+
     def test_approval_with_open_absent_or_future_stay(self):
         client = app.test_client()
         with client.session_transaction() as s:
