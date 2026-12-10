@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% block c %}
+{% macro input(name, label, type='text', maxlength=none, default='', optional=false) %}
+<label>{{ label }}<input name="{{ name }}" type="{{ type }}" value="{{ f.get(name,default) }}"
+{% if maxlength %} maxlength="{{ maxlength }}"{% endif %}{% if type=='number' %} min="1"{% endif %}
+{% if not optional %} required{% endif %}></label>{% endmacro %}
+<p><a href="{{ url_for('salud') }}">← Salud</a></p><h1>Registrar atención</h1>
+<form method="post" class="card" id="visit"><input type="hidden" name="_csrf" value="{{ csrf }}">
+<label>Animal<select name="id_animal" required><option value="">Selecciona un animal</option>
+{% for a in animals %}<option value="{{ a.id_animal }}" data-species="{{ a.especie }}" {{ 'selected' if animal|string==a.id_animal|string }}>{{ a.nombre or 'Sin nombre' }} · {{ a.especie }} (#{{ a.id_animal }})</option>{% endfor %}</select></label>
+{{ input('fecha','Fecha de la atención','date',default=today) }}
+<label>Tipo de atención<select name="tipo" required>{% for k,v in titles.items() %}<option value="{{ k }}" {{ 'selected' if f.get('tipo',request.args.get('tipo'))==k }}>{{ v }}</option>{% endfor %}</select></label>
+<fieldset data-kind="vacunacion"><legend>Vacunación</legend>
+<label>Vacuna<select name="id_vacuna" required><option value="">Selecciona una vacuna</option>
+{% for v in vaccines %}<option value="{{ v.id_vacuna }}" data-species="{{ v.especie_destino }}" data-days="{{ v.intervalo_refuerzo_dias or '' }}" {{ 'selected' if f.get('id_vacuna')==v.id_vacuna|string }}>{{ v.nombre }} · {{ v.especie_destino }}</option>{% endfor %}
+<option value="nueva" {{ 'selected' if f.get('id_vacuna')=='nueva' }}>Agregar vacuna al catálogo…</option></select></label>
+<fieldset id="new-vaccine"><legend>Nueva vacuna para esta especie</legend>
+{{ input('nombre_vacuna','Nombre de la vacuna',maxlength=80) }}
+{{ input('intervalo','Intervalo de refuerzo en días (opcional)','number',optional=true) }}</fieldset>
+{{ input('dosis_num','Número de dosis','number',default='1') }}
+{{ input('proxima','Próxima dosis (opcional)','date',optional=true) }}
+<small id="suggestion" aria-live="polite"></small></fieldset>
+<fieldset data-kind="cirugia"><legend>Cirugía</legend>{{ input('tipo_cirugia','Procedimiento',maxlength=50) }}
+{{ input('complicaciones','Complicaciones (opcional)',maxlength=200,optional=true) }}</fieldset>
+<fieldset data-kind="tratamiento"><legend>Tratamiento</legend>{{ input('diagnostico','Diagnóstico',maxlength=200) }}
+{{ input('duracion_dias','Duración en días','number') }}</fieldset>
+<label>Veterinario<select name="id_persona"><option value="">Sin especificar</option>{% for v in vets %}<option value="{{ v.id_persona }}" {{ 'selected' if f.get('id_persona')==v.id_persona|string }}>{{ v.nombre }}</option>{% endfor %}</select></label>
+<label>Clínica<select name="id_clinica"><option value="">Sin especificar</option>{% for c in clinics %}<option value="{{ c.id_clinica }}" {{ 'selected' if f.get('id_clinica')==c.id_clinica|string }}>{{ c.nombre }}</option>{% endfor %}</select></label>
+{{ input('observaciones','Observaciones (opcional)',maxlength=300,optional=true) }}
+<p><button>Guardar atención</button></p></form>
+<script src="{{ url_for('static',filename='atencion.js') }}"></script>{% endblock %}

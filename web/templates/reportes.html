@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block c %}
+<h1>Animales por zona y estado</h1>
+<form class="filtros" method="get"><label>Especie<select name="especie"><option value="">Todas</option>
+{% for e in especies %}<option {{ 'selected' if especie==e }}>{{ e }}</option>{% endfor %}</select></label>
+<button>Filtrar</button><button name="formato" value="csv">Descargar CSV</button></form>
+{% if rows %}<div class="card tabla"><table><thead><tr><th>Entidad</th><th>Municipio</th><th>Colonia</th><th>Especie</th><th>Estado</th><th>Animales</th></tr></thead>
+<tbody>{% for row in rows %}<tr>{% for value in row.values() %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+{% else %}<p class="card">Sin animales para esta selección.</p>{% endif %}
+{% endblock %}

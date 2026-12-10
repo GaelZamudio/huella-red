@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block c %}
-<div class="cab"><div><h1>Solicitudes de adopción</h1><p>Revisa, aprueba o rechaza.</p></div></div>
+<div class="cab"><div><h1>Solicitudes de adopción</h1><a href="{{ url_for('registros', table='solicitud_adopcion') }}">Ver registros y detalles</a><p>Revisa, aprueba o rechaza.</p></div></div>
 <details class="card"><summary>+ Nueva solicitud</summary>
 <form method="post" action="{{ url_for('solicitud_nueva') }}"><input type="hidden" name="_csrf" value="{{ csrf }}">
 <label>Animal disponible<select name="id_animal" required>{% for a in animales %}<option value="{{ a.id_animal }}">{{ a.nombre or 'Sin nombre' }} (#{{ a.id_animal }})</option>{% endfor %}</select></label>

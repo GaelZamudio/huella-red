@@ -1,14 +1,47 @@
 """Flujos de negocio: rescates, animales y solicitudes de adopcion.
 Se importa desde app.py. Estas rutas tienen prioridad sobre el listado generico /m/<slug>.
 """
-from flask import abort, flash, redirect, render_template, request, url_for
+import csv
+from io import StringIO
+
+from flask import Response, abort, flash, redirect, render_template, request, url_for
+from mensajes import FormError
 import psycopg
 from psycopg import sql
 
 from app import TIPOS_INGRESO, app, conectar, login_requerido, msg, pagina_autorizada
+from salud import TITLES, VISITS
 
 ESTADOS = ["rescatado", "en_atencion", "en_hogar_temporal", "disponible_adopcion", "adoptado", "fallecido"]
 ESPECIES = ["perro", "gato", "otro"]
+
+
+@app.get("/m/reportes")
+@login_requerido
+def reportes():
+    pagina_autorizada("reportes")
+    especie = request.args.get("especie", "")
+    if especie and especie not in ESPECIES:
+        abort(400)
+    with conectar() as conn:
+        rows = conn.execute("""
+            SELECT z.entidad, z.municipio, z.colonia, a.especie, a.estado_actual,
+                   count(*) AS animales
+            FROM animal a JOIN rescate r USING (id_rescate) JOIN zona z USING (id_zona)
+            WHERE (%s::text = '' OR a.especie::text = %s)
+            GROUP BY z.id_zona, a.especie, a.estado_actual
+            ORDER BY z.entidad, z.municipio, z.colonia, a.especie, a.estado_actual
+        """, (especie, especie)).fetchall()
+    if request.args.get("formato") == "csv":
+        output = StringIO()
+        writer = csv.writer(output)
+        writer.writerow(("Entidad", "Municipio", "Colonia", "Especie", "Estado", "Animales"))
+        for row in rows:
+            writer.writerow("'" + v if isinstance(v, str) and v.lstrip().startswith(
+                ("=", "+", "-", "@")) else v for v in row.values())
+        return Response(output.getvalue(), mimetype="text/csv",
+                        headers={"Content-Disposition": "attachment; filename=animales-por-zona.csv"})
+    return render_template("reportes.html", rows=rows, especie=especie, especies=ESPECIES)
 
 
 def leer(consulta, params=None):
@@ -119,11 +152,14 @@ def animal_ficha(id):
             sub = c.execute(sql.SQL("SELECT * FROM {} WHERE id_animal = %s").format(
                 sql.Identifier(a["especie"])), (id,)).fetchone() or {}
             ev = [(a["rescatado_en"], "Rescatado", a["condicion_inicial"])]
-            for e in c.execute("SELECT e.fecha_inicio, e.fecha_fin, e.motivo_salida, COALESCE(h.alias, h.calle) AS lugar "
+            estancia = None
+            for e in c.execute("SELECT e.*, COALESCE(h.alias, h.calle) AS lugar "
                                "FROM estancia e JOIN hogar_temporal h USING (id_hogar) WHERE e.id_animal = %s", (id,)):
                 ev.append((e["fecha_inicio"], "Llegó a hogar temporal", e["lugar"]))
                 if e["fecha_fin"]:
                     ev.append((e["fecha_fin"], "Salió del hogar temporal", e["motivo_salida"]))
+                else:
+                    estancia = {k: e[k] for k in ("id_animal", "id_hogar", "id_persona", "fecha_inicio")}
             for s in c.execute("SELECT s.fecha_solicitud, s.estado, p.nombres || ' ' || p.ap_paterno AS quien "
                                "FROM solicitud_adopcion s JOIN persona p USING (id_persona) WHERE s.id_animal = %s", (id,)):
                 ev.append((s["fecha_solicitud"], f"Solicitud de adopción ({s['estado']})", s["quien"]))
@@ -133,13 +169,13 @@ def animal_ficha(id):
                 ev.append((d["fecha_adopcion"], "Adoptado", d["quien"]))
                 if d["fecha_devolucion"]:
                     ev.append((d["fecha_devolucion"], "Devuelto", d["motivo_devolucion"]))
-            for m in c.execute("SELECT fecha, tipo, observaciones FROM atencion_medica WHERE id_animal = %s", (id,)):
-                ev.append((m["fecha"], "Atención: " + m["tipo"], m["observaciones"]))
+            for m in c.execute(VISITS + " WHERE m.id_animal = %s", (id,)):
+                ev.append((m["fecha"], TITLES[m["tipo"]], m["detalle"]))
     except psycopg.Error as e:
         flash(msg(e))
         return redirect(url_for("animales"))
     ev = sorted(((dia(f), t, d) for f, t, d in ev), key=lambda x: x[0], reverse=True)
-    return render_template("animal_ficha.html", a=a, sub=sub, ev=ev, estados=ESTADOS)
+    return render_template("animal_ficha.html", a=a, sub=sub, ev=ev, estados=ESTADOS, estancia=estancia)
 
 
 @app.post("/m/animal/<int:id>/estado")
@@ -192,7 +228,7 @@ def solicitud_resolver():
         nuevo = "aprobada" if accion == "aprobar" else "rechazada"
         if not c.execute("UPDATE solicitud_adopcion SET estado = %s WHERE id_animal = %s AND id_persona = %s "
                          "AND fecha_solicitud = %s AND estado = 'pendiente'", (nuevo, animal_, persona, fecha)).rowcount:
-            raise ValueError("La solicitud ya fue resuelta.")
+            raise FormError("La solicitud ya fue resuelta.")
         if accion == "aprobar":  # aprobar = crear la adopcion, marcar adoptado y cerrar las demas
             c.execute("INSERT INTO adopcion (id_animal, id_persona, fecha_adopcion) VALUES (%s,%s,CURRENT_DATE)",
                       (animal_, persona))

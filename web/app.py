@@ -3,6 +3,8 @@
 Para agregar una pagina de listado: agrega una tupla a _P (abajo). Para un
 formulario: copia rescate_nuevo() + su template y registralo en NUEVO.
 """
+from mensajes import msg
+
 import hmac
 import os
 import secrets
@@ -76,10 +78,6 @@ def conectar():
         row_factory=dict_row)
 
 
-def msg(e):
-    return getattr(getattr(e, "diag", None), "message_primary", None) or str(e)
-
-
 def login_requerido(f):
     @wraps(f)
     def interno(*a, **k):
@@ -91,9 +89,10 @@ def login_requerido(f):
 
 @app.before_request
 def verificar_csrf():
-    if request.method == "POST" and not hmac.compare_digest(
-            request.form.get("_csrf", ""), session.get("_csrf", "")):
-        abort(400)
+    if request.method == "POST":
+        token = session.get("_csrf")
+        if not token or not hmac.compare_digest(request.form.get("_csrf", "").encode(), token.encode()):
+            abort(400)
 
 
 @app.context_processor
@@ -104,7 +103,17 @@ def contexto():
         for p in PAGINAS.values():
             if rol in p["roles"]:
                 menu.setdefault(p["seccion"], []).append(p)
-    return {"csrf": session["_csrf"], "rol": rol, "menu": menu,
+    route = request.view_args or {}
+    module = route.get("slug") or route.get("table")
+    section = PAGINAS.get(module, {}).get("seccion")
+    active = {"animales": "animal", "animal_ficha": "animal", "animal_nuevo": "animal",
+              "rescates": "rescate", "rescate_nuevo": "rescate", "solicitudes": "adopcion",
+              "nueva_atencion": "salud"}.get(request.endpoint, module or request.endpoint)
+    active = {"perro": "animal", "gato": "animal", "otro": "animal", "rescate_rescatista": "rescate",
+              "estancia": "hogar_temporal", "hogar_especie": "hogar_temporal"}.get(active, active)
+    active = {"Adopciones": "adopcion", "Salud": "salud"}.get(section, active)
+    return {"csrf": session["_csrf"], "rol": rol, "menu": menu, "section": section, "module": module,
+            "active": active,
             "rol_nombre": ETIQUETAS[rol][0] if rol else None,
             "dev": os.getenv("MODO_DESARROLLO", "0") == "1"}
 
@@ -114,6 +123,16 @@ def contexto():
 def error(e):
     texto = {403: "Tu rol no tiene acceso a esta sección.", 404: "No encontramos esa página."}
     return render_template("error.html", codigo=e.code, texto=texto[e.code]), e.code
+
+
+@app.errorhandler(psycopg.DataError)
+def invalid_data(_error):
+    return render_template("error.html", codigo=400, texto="Revisa el formato de los datos."), 400
+
+
+@app.errorhandler(psycopg.OperationalError)
+def database_unavailable(_error):
+    return render_template("error.html", codigo=503, texto="La base de datos no está disponible."), 503
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -172,15 +191,9 @@ def pagina_autorizada(slug):
 @login_requerido
 def modulo(slug):
     p = pagina_autorizada(slug)
-    filas = []
     if p["tabla"]:
-        try:
-            with conectar() as c:
-                filas = c.execute(sql.SQL("SELECT * FROM {} ORDER BY 1 DESC LIMIT 50").format(
-                    sql.Identifier(p["tabla"]))).fetchall()
-        except psycopg.Error as e:
-            flash(msg(e))
-    return render_template("modulo.html", p=p, filas=filas, nuevo=NUEVO.get(slug))
+        return redirect(url_for("registros", table=slug))
+    return render_template("modulo.html", p=p)
 
 
 @app.route("/rescate/nuevo", methods=["GET", "POST"])
@@ -216,3 +229,4 @@ def rescate_nuevo():
 
 
 import flujos  # noqa: E402,F401  (registra las rutas de flujos.py)
+import registros  # noqa: E402,F401

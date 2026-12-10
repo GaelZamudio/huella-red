@@ -1,5 +1,5 @@
 {% extends "base.html" %}{% block c %}
-<div class="cab"><div><h1>Rescates</h1><p>{{ filas|length }} resultados</p></div>
+<div class="cab"><div><h1>Rescates</h1><a href="{{ url_for('registros', table='rescate') }}">Ver registros y detalles</a><p>{{ filas|length }} resultados</p></div>
 {% if rol in ('app','admin') %}<a class="btn" href="{{ url_for('rescate_nuevo') }}">+ Registrar rescate</a>{% endif %}</div>
 <div class="card"><form class="filtros" method="get">
 <input name="q" placeholder="Buscar por lugar…" value="{{ q }}">
