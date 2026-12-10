@@ -233,6 +233,8 @@ def solicitud_resolver():
             c.execute("INSERT INTO adopcion (id_animal, id_persona, fecha_adopcion) VALUES (%s,%s,CURRENT_DATE)",
                       (animal_, persona))
             c.execute("UPDATE animal SET estado_actual = 'adoptado' WHERE id_animal = %s", (animal_,))
+            c.execute("UPDATE estancia SET fecha_fin = CURRENT_DATE, motivo_salida = 'Adopción' "
+                      "WHERE id_animal = %s AND fecha_fin IS NULL", (animal_,))
             c.execute("UPDATE solicitud_adopcion SET estado = 'rechazada' WHERE id_animal = %s "
                       "AND estado = 'pendiente'", (animal_,))
     return ejecutar(resolver, "Solicitud " + ("aprobada: adopción registrada." if accion == "aprobar"

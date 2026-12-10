@@ -26,7 +26,7 @@ Open [HuellaRed on localhost](http://localhost:8000). The `postgres` and `web` s
 1. Sign in as **Operación** with the password configured in `LOGIN_PASS_APP`.
 2. Open **Rescates** and choose a rescue. In **Animales**, open an animal's profile to see its origin and timeline.
 3. Open **Adopciones → Solicitudes**. On a fresh database, the seed includes three pending requests. Approve one to create an adoption.
-4. Check **Adopciones** and reopen the animal's profile. The adoption and change of animal status are committed together. This step updates the local demo data.
+4. Check **Adopciones** and reopen the animal's profile. Approval records the handover to the adopter. In one transaction, HuellaRed records the adoption, marks the animal as adopted, closes its open foster stay (if any) on the adoption date with the reason **Adopción**, and rejects other pending requests for that animal. This step updates the local demo data.
 
 ## Working with records
 
