@@ -63,8 +63,13 @@ class RecordViewsTest(unittest.TestCase):
         self.assertIn(b"Control", self.client.get(base + "tratamiento").data)
         response = self.client.post(base + "cirugia/nuevo", data=data)
         self.assertIn("Selecciona un registro relacionado válido.".encode(), response.data)
-        self.login("admin")
         key = "?id_animal=1&num_atencion=1"
+        edit = base + "atencion_medica/editar" + key
+        response = self.client.post(edit, data=dict(visit, tipo="cirugia"))
+        self.assertIn(b"El tipo elegido es incompatible", response.data)
+        self.assertEqual(self.client.post(edit, data=dict(visit, observaciones="Control posterior")).status_code, 302)
+        self.assertIn(b"Control posterior", self.client.get(base + "atencion_medica").data)
+        self.login("admin")
         self.assertEqual(self.client.post(base + "atencion_medica/eliminar" + key,
                                           data={"_csrf": self.token}).status_code, 302)
         self.assertEqual(self.client.get(base + "tratamiento/editar" + key).status_code, 404)

@@ -9,6 +9,8 @@ class FormError(ValueError):
 
 
 CONSTRAINTS = {
+    "ck_medical_detail_type": "Selecciona una atención del mismo tipo que el detalle que quieres registrar.",
+    "ck_visit_reclassification": "Esta atención ya tiene detalles registrados. El tipo elegido es incompatible con esos datos.",
     "ck_foster_occupancy": "La capacidad del hogar no alcanza para las estancias abiertas. Revisa el cupo disponible.",
     "ck_foster_active": "El hogar está inactivo. Elige un hogar activo para la estancia.",
     "ck_foster_species": "Este hogar no acepta la especie del animal. Elige otro hogar.",
