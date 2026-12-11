@@ -11,6 +11,7 @@ from psycopg import sql
 
 from app import TIPOS_INGRESO, app, conectar, login_requerido, msg, pagina_autorizada
 from salud import TITLES, VISITS
+from registros import assign_number
 
 ESTADOS = ["rescatado", "en_atencion", "en_hogar_temporal", "disponible_adopcion", "adoptado", "fallecido"]
 ESPECIES = ["perro", "gato", "otro"]
@@ -64,12 +65,6 @@ def ejecutar(accion, ok, destino):
     return redirect(destino)
 
 
-def siguiente_id(c, tabla, col):  # un solo lugar para cambiar cuando haya ids autogenerados
-    q = sql.SQL("SELECT COALESCE(MAX({}), 0) + 1 AS n FROM {}").format(
-        sql.Identifier(col), sql.Identifier(tabla))
-    return c.execute(q).fetchone()["n"]
-
-
 def dia(x):
     return x.date() if hasattr(x, "date") else x
 
@@ -115,7 +110,9 @@ def animal_nuevo():
         f, nuevo = request.form, []
 
         def alta(c):
-            n = siguiente_id(c, "animal", "id_animal")
+            key = {}
+            assign_number(c, "animal", key)
+            n = key["id_animal"]
             c.execute("INSERT INTO animal (id_animal, nombre, especie, sexo, fecha_nacimiento_aprox, "
                       "color, senas, id_rescate) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
                       (n, f.get("nombre") or None, f["especie"], f["sexo"], f.get("nacimiento") or None,
