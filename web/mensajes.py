@@ -28,6 +28,7 @@ CONSTRAINTS = {
     "ck_rescate_fecha_hora": "El rescate debe tener una fecha y hora anteriores o iguales al momento actual.",
     "ck_animal_fecha_nacimiento": "La fecha de nacimiento debe ser hoy o anterior.",
     "ck_estancia_fechas": "La salida del hogar debe ocurrir el día del ingreso o después.",
+    "ck_estancia_salida_no_futura": "La fecha de salida del hogar debe ser hoy o anterior.",
     "ck_estancia_motivo_salida": "Indica la fecha de salida junto con el motivo.",
     "ck_adopcion_motivo_devolucion": "Indica la fecha de devolución junto con el motivo.",
     "ck_adopcion_devolucion_no_futura": "La fecha de devolución debe ser hoy o anterior.",

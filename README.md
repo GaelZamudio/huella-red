@@ -38,7 +38,7 @@ To record a vaccination, open an animal's profile and choose **Registrar atenci√
 
 The animal profile also links to foster placement. Select **Asignar hogar temporal** to start a stay or **Registrar salida del hogar** to update an open stay.
 
-Each open stay occupies one place. PostgreSQL checks the home's active status and capacity on admission or reopening. Recording a departure frees the place. A capacity change must accommodate all current residents.
+Each open stay occupies one place. PostgreSQL checks the home's active status and capacity on admission or reopening. Record the departure once the animal has left, using today's date or an earlier date. Saving the departure frees the place. A capacity change must accommodate all current residents.
 
 A foster home with an empty species list accepts any species. When the list has entries, new admissions, transfers into the home and reopened stays must match one of them. Removing the last entry makes the home unrestricted again.
 

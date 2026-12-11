@@ -36,6 +36,9 @@ class FosterCapacityTest(unittest.TestCase):
                 admit = """INSERT INTO estancia (id_animal,id_hogar,id_persona,fecha_inicio)
                            VALUES (%s,1,1,CURRENT_DATE)"""
                 conn.execute(admit, (1,))
+                with self.assertRaises(psycopg.errors.CheckViolation) as failure, conn.transaction():
+                    conn.execute("UPDATE estancia SET fecha_fin=CURRENT_DATE + 1 WHERE id_animal=1")
+                self.assertEqual(failure.exception.diag.constraint_name, "ck_estancia_salida_no_futura")
                 for query, args in [(admit, (3,)), ("UPDATE hogar_temporal SET capacidad_max=1 WHERE id_hogar=1", ())]:
                     with self.assertRaises(psycopg.errors.CheckViolation) as failure, conn.transaction():
                         conn.execute(query, args)
