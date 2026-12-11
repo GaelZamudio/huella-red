@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block c %}
+<h1>Usuarios y roles</h1>
+<details class="card"><summary>Crear cuenta</summary>
+<form method="post">
+  <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="accion" value="crear">
+  <label>Usuario<input name="usuario" maxlength="64" required></label>
+  <label>Contraseña<input type="password" name="password" autocomplete="new-password" minlength="8" required></label>
+  <label>Rol<select name="rol">{% for k, info in roles.items() %}<option value="{{ k }}">{{ info[0] }}</option>{% endfor %}</select></label>
+  <p><button>Crear cuenta</button></p>
+</form></details>
+<div class="card tabla"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Estado</th><th>Acciones</th></tr></thead>
+<tbody>{% for a in accounts %}<tr><td>{{ a.usuario }}</td><td>{{ roles[a.rol][0] }}</td><td>{{ 'Activa' if a.activa else 'Inactiva' }}</td>
+<td>{% if a.activa and a.usuario != session.usuario %}<form method="post">
+  <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="accion" value="desactivar">
+  <input type="hidden" name="usuario" value="{{ a.usuario }}"><button>Desactivar</button>
+</form>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endblock %}

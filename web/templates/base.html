@@ -13,5 +13,5 @@
 {% for sec in ['Personas','Catálogos','Administración'] if menu.get(sec) %}
 <details {{ 'open' if section==sec }}><summary class="nav">{{ sec }}</summary>{% for p in menu[sec] %}
 <a class="nav {{ 'on' if module==p.slug }}" href="{{ url_for('modulo',slug=p.slug) }}">{{ p.titulo }}</a>{% endfor %}</details>{% endfor %}
-{% if rol %}<div class="yo">Sesión: <b>{{ rol_nombre }}</b><br><a href="{{ url_for('logout') }}">Cerrar sesión</a></div>{% endif %}</aside>
+{% if rol %}<div class="yo"><b>{{ session.usuario }}</b> · {{ rol_nombre }}<br><a href="{{ url_for('logout') }}">Cerrar sesión</a></div>{% endif %}</aside>
 <main>{% for m in get_flashed_messages() %}<p class="aviso">{{ m }}</p>{% endfor %}{% block c %}{% endblock %}</main></div></body></html>

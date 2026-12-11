@@ -6,6 +6,7 @@ from uuid import uuid4
 
 import psycopg
 from flask import session
+from account_fixtures import use_test_role
 from app import app, conectar
 from registros import assign_number
 
@@ -16,7 +17,8 @@ class MedicalVisitTest(unittest.TestCase):
         self.client = app.test_client()
         self.token = uuid4().hex
         with self.client.session_transaction() as s:
-            s.update(rol="app", _csrf=self.token)
+            use_test_role(s, "app")
+            s["_csrf"] = self.token
 
     def save(self, kind, **values):
         values.setdefault("fecha", (date.today() - timedelta(days=1)).isoformat())
@@ -58,7 +60,7 @@ class MedicalVisitTest(unittest.TestCase):
             with self.subTest(kind=kind):
                 self.assertIn(expected.encode(), self.save(kind, **values).data)
         with self.client.session_transaction() as s:
-            s["rol"] = "consulta"
+            use_test_role(s, "consulta")
         self.assertEqual(self.client.get("/salud").status_code, 200)
         self.assertNotIn(b"Registrar atenci", self.client.get("/m/animal/3").data)
         self.assertEqual(self.client.get("/salud/nueva").status_code, 403)

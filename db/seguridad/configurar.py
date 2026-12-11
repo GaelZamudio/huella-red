@@ -1,5 +1,7 @@
 """Configura 1.6 de forma transaccional. Requiere psycopg 3 y variables de entorno."""
 import os
+import re
+from werkzeug.security import generate_password_hash
 from pathlib import Path
 
 import psycopg
@@ -28,6 +30,15 @@ def main():
             raise ValueError("Falta el esquema: aplica esquema.sql y las migraciones "
                              "antes de configurar roles.")
         conn.execute(Path(__file__).with_name("roles.sql").read_text(encoding="utf-8-sig"))
+        conn.execute("GRANT SELECT, INSERT, UPDATE ON public.cuenta TO hr_admin")
+        conn.execute("LOCK TABLE public.cuenta IN SHARE ROW EXCLUSIVE MODE")
+        if not conn.execute("SELECT 1 FROM public.cuenta LIMIT 1").fetchone():
+            username = os.getenv("BOOTSTRAP_ADMIN_USER", "admin").strip().lower()
+            if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,63}", username):
+                raise ValueError("Revisa BOOTSTRAP_ADMIN_USER.")
+            password = required("BOOTSTRAP_ADMIN_PASSWORD")
+            conn.execute("INSERT INTO public.cuenta (usuario, clave_hash, rol) VALUES (%s,%s,'admin')",
+                         (username, generate_password_hash(password)))
         for usuario, rol, _ in USUARIOS:
             if not conn.execute("SELECT 1 FROM pg_roles WHERE rolname=%s", (usuario,)).fetchone():
                 conn.execute(sql.SQL("CREATE ROLE {} LOGIN").format(sql.Identifier(usuario)))

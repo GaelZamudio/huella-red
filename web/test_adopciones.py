@@ -6,6 +6,7 @@ from unittest.mock import patch
 import psycopg
 
 from flask import session
+from account_fixtures import use_test_role
 from app import app, conectar
 
 
@@ -14,7 +15,8 @@ class HandoverTest(unittest.TestCase):
     def test_manual_status_respects_active_adoption(self):
         client = app.test_client()
         with client.session_transaction() as s:
-            s.update(rol="app", _csrf="test")
+            use_test_role(s, "app")
+            s["_csrf"] = "test"
         url = "/m/animal/1/estado"
         form = {"_csrf": "test", "estado": "disponible_adopcion"}
         self.assertEqual(client.post(url, data=dict(form, estado="adoptado")).status_code, 400)
@@ -39,7 +41,7 @@ class HandoverTest(unittest.TestCase):
                     self.assertNotIn(b'value="adoptado"', page.data)
                     self.assertEqual(conn.execute(status).fetchone()["estado_actual"], "disponible_adopcion")
         with client.session_transaction() as s:
-            s["rol"] = "consulta"
+            use_test_role(s, "consulta")
         self.assertEqual(client.post(url, data=form).status_code, 403)
 
     def test_return_resets_status_once(self):
@@ -72,7 +74,8 @@ class HandoverTest(unittest.TestCase):
     def test_stale_form_cannot_create_or_approve_a_request(self):
         client = app.test_client()
         with client.session_transaction() as s:
-            s.update(rol="app", _csrf="test")
+            use_test_role(s, "app")
+            s["_csrf"] = "test"
         with app.test_request_context():
             session["rol"] = "app"
             with conectar() as conn, conn.transaction(force_rollback=True):
@@ -96,7 +99,8 @@ class HandoverTest(unittest.TestCase):
     def test_approval_with_open_absent_or_future_stay(self):
         client = app.test_client()
         with client.session_transaction() as s:
-            s.update(rol="app", _csrf="test")
+            use_test_role(s, "app")
+            s["_csrf"] = "test"
         form = dict(id_animal=1, id_persona=3, fecha="2026-11-10", accion="aprobar", _csrf="test")
         with app.test_request_context():
             session["rol"] = "app"
