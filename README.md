@@ -31,6 +31,7 @@ Open [HuellaRed on localhost](http://localhost:8000). The `postgres` and `web` s
 ## Working with records
 
 Recording a return date on an active adoption moves the animal back to **rescatado** in the same transaction. Staff can review the animal before marking it available for adoption again.
+After a return is recorded, staff can correct its date or reason. The date must remain present so the adoption stays closed.
 
 The module lists support search and pagination. In **Animales**, **Rescates** and **Solicitudes**, use **Ver registros y detalles** to open the underlying records. Forms use existing people, zones, animals and other related records as selectable values. The available actions depend on the active role.
 

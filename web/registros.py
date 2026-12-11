@@ -212,6 +212,10 @@ def registro_form(table, action):
             if row is None:
                 abort(404)
         fields = list(fields_for(conn, table, editing))
+        if table == "adopcion" and row.get("fecha_devolucion") is not None:
+            for field in fields:
+                if field["name"] == "fecha_devolucion":
+                    field["required"] = True
         parent_keys, parent_label, parents = ((), "", {}) if editing else parent_options(conn, table)
         fields = [f for f in fields if f["name"] not in parent_keys]
         if request.method == "POST":

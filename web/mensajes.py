@@ -32,6 +32,7 @@ CONSTRAINTS = {
     "ck_estancia_motivo_salida": "Indica la fecha de salida junto con el motivo.",
     "ck_adopcion_motivo_devolucion": "Indica la fecha de devolución junto con el motivo.",
     "ck_adopcion_devolucion_no_futura": "La fecha de devolución debe ser hoy o anterior.",
+    "ck_adopcion_conservar_devolucion": "La devolución ya está registrada. Puedes corregir su fecha o motivo, pero la fecha es obligatoria.",
     "ck_seguimiento_fecha": "El seguimiento debe ocurrir el día de la adopción o después.",
     "ck_vacuna_intervalo": "El intervalo de refuerzo debe ser de al menos un día.",
 }

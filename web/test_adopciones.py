@@ -46,7 +46,7 @@ class HandoverTest(unittest.TestCase):
         with app.test_request_context():
             session["rol"] = "app"
             with conectar() as conn, conn.transaction(force_rollback=True):
-                conn.execute("INSERT INTO adopcion (id_animal,id_persona,fecha_adopcion) VALUES (1,3,CURRENT_DATE)")
+                conn.execute("INSERT INTO adopcion (id_animal,id_persona,fecha_adopcion) VALUES (1,3,CURRENT_DATE - 2)")
                 conn.execute("UPDATE animal SET estado_actual='adoptado' WHERE id_animal=1")
                 update = "UPDATE adopcion SET fecha_devolucion=CURRENT_DATE, motivo_devolucion=%s WHERE id_animal=1"
                 status = "SELECT estado_actual FROM animal WHERE id_animal=1"
@@ -60,6 +60,13 @@ class HandoverTest(unittest.TestCase):
                 self.assertEqual(conn.execute(status).fetchone()["estado_actual"], "rescatado")
                 conn.execute("UPDATE animal SET estado_actual='en_atencion' WHERE id_animal=1")
                 conn.execute(update, ("Motivo corregido",))
+                conn.execute("UPDATE adopcion SET fecha_devolucion=CURRENT_DATE - 1 WHERE id_animal=1")
+                with self.assertRaises(psycopg.errors.CheckViolation) as failure, conn.transaction():
+                    conn.execute("UPDATE adopcion SET fecha_devolucion=NULL, motivo_devolucion=NULL WHERE id_animal=1")
+                self.assertEqual(failure.exception.diag.constraint_name, "ck_adopcion_conservar_devolucion")
+                saved = conn.execute("SELECT fecha_devolucion=CURRENT_DATE - 1 AS corrected, motivo_devolucion "
+                                     "FROM adopcion WHERE id_animal=1").fetchone()
+                self.assertEqual(saved, {"corrected": True, "motivo_devolucion": "Motivo corregido"})
                 self.assertEqual(conn.execute(status).fetchone()["estado_actual"], "en_atencion")
 
     def test_stale_form_cannot_create_or_approve_a_request(self):
