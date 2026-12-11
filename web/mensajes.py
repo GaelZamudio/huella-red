@@ -30,6 +30,7 @@ CONSTRAINTS = {
     "ck_estancia_fechas": "La salida del hogar debe ocurrir el día del ingreso o después.",
     "ck_estancia_motivo_salida": "Indica la fecha de salida junto con el motivo.",
     "ck_adopcion_motivo_devolucion": "Indica la fecha de devolución junto con el motivo.",
+    "ck_adopcion_devolucion_no_futura": "La fecha de devolución debe ser hoy o anterior.",
     "ck_seguimiento_fecha": "El seguimiento debe ocurrir el día de la adopción o después.",
     "ck_vacuna_intervalo": "El intervalo de refuerzo debe ser de al menos un día.",
 }

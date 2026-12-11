@@ -3,6 +3,7 @@ from contextlib import contextmanager
 import os
 import unittest
 from unittest.mock import patch
+import psycopg
 
 from flask import session
 from app import app, conectar
@@ -49,6 +50,12 @@ class HandoverTest(unittest.TestCase):
                 conn.execute("UPDATE animal SET estado_actual='adoptado' WHERE id_animal=1")
                 update = "UPDATE adopcion SET fecha_devolucion=CURRENT_DATE, motivo_devolucion=%s WHERE id_animal=1"
                 status = "SELECT estado_actual FROM animal WHERE id_animal=1"
+                with self.assertRaises(psycopg.errors.CheckViolation) as failure, conn.transaction():
+                    conn.execute("UPDATE adopcion SET fecha_devolucion=CURRENT_DATE + 1 WHERE id_animal=1")
+                self.assertEqual(failure.exception.diag.constraint_name, "ck_adopcion_devolucion_no_futura")
+                self.assertIsNone(conn.execute("SELECT fecha_devolucion FROM adopcion WHERE id_animal=1")
+                                  .fetchone()["fecha_devolucion"])
+                self.assertEqual(conn.execute(status).fetchone()["estado_actual"], "adoptado")
                 conn.execute(update, ("Devolución",))
                 self.assertEqual(conn.execute(status).fetchone()["estado_actual"], "rescatado")
                 conn.execute("UPDATE animal SET estado_actual='en_atencion' WHERE id_animal=1")
