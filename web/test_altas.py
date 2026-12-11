@@ -6,6 +6,7 @@ import unittest
 from uuid import uuid4
 
 from flask import session
+from account_fixtures import use_test_role
 from app import app, conectar
 
 
@@ -26,7 +27,8 @@ class RegistrationTest(unittest.TestCase):
             def submit(_):
                 client = app.test_client()
                 with client.session_transaction() as s:
-                    s.update(rol="app", _csrf=marker)
+                    use_test_role(s, "app")
+                    s["_csrf"] = marker
                 ready.wait(timeout=10)
                 return client.post(path, data=dict(fields, _csrf=marker)).status_code
 

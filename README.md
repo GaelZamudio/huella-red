@@ -12,7 +12,7 @@ cd huella-red
 Copy-Item env.example .env
 ```
 
-Edit `.env` before starting the services. Choose a random `SECRET_KEY` and replace the example passwords. Set `COOKIE_SECURE=0` for local HTTP or `1` for HTTPS. The `LOGIN_PASS_*` variables hold the web sign-in passwords. The `HUELLARED_*_PASSWORD` variables configure the corresponding PostgreSQL accounts.
+Edit `.env` before starting the services. Choose a random `SECRET_KEY`, replace the example database passwords and set `BOOTSTRAP_ADMIN_USER` and `BOOTSTRAP_ADMIN_PASSWORD` for the first administrator. Set `COOKIE_SECURE=0` for local HTTP or `1` for HTTPS. The `HUELLARED_*_PASSWORD` variables configure the PostgreSQL accounts used by the web roles.
 
 ```powershell
 docker compose up --build -d
@@ -23,7 +23,9 @@ Open [HuellaRed on localhost](http://localhost:8000). The `postgres` and `web` s
 
 ## Walk through the demo
 
-1. Sign in as **Operación** with the password configured in `LOGIN_PASS_APP`.
+When upgrading from role-based sign-in, add the bootstrap settings to your existing `.env` before rebuilding. The initializer creates the first administrator only when the account table is empty. Subsequent starts preserve accounts and password hashes. **Usuarios y roles** lets administrators create and deactivate accounts. Deactivation takes effect on the user's next protected request. Each signed-in user's assigned role selects the PostgreSQL identity for domain queries.
+
+1. Sign in with the bootstrap administrator, open **Administración → Usuarios y roles**, and create a personal **Operación** account. Sign out and use that account for the walkthrough.
 2. Open **Rescates** and choose a rescue. In **Animales**, open an animal's profile to see its origin and timeline.
 3. Open **Adopciones → Solicitudes**. On a fresh database, the seed includes three pending requests. Approve one to create an adoption.
 4. Check **Adopciones** and reopen the animal's profile. Approval records the handover to the adopter. In one transaction, HuellaRed records the adoption, marks the animal as adopted, closes its open foster stay (if any) on the adoption date with the reason **Adopción**, and rejects other pending requests for that animal. This step updates the local demo data.

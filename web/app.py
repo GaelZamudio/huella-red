@@ -7,6 +7,7 @@ from mensajes import msg
 
 import hmac
 import os
+import re
 import secrets
 from functools import wraps
 
@@ -16,6 +17,7 @@ from psycopg.rows import dict_row
 from flask import (Flask, abort, flash, redirect, render_template, request,
                    session, url_for)
 from werkzeug.middleware.proxy_fix import ProxyFix
+from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # detras de ngrok
@@ -26,12 +28,11 @@ app.config.update(
 
 # Rol de la web = usuario de Postgres. La base impone los permisos reales.
 ROLES = {r: {"db_user": os.environ[f"DB_USER_{r.upper()}"],
-             "db_pass": os.environ[f"DB_PASS_{r.upper()}"],
-             "login_pass": os.environ[f"LOGIN_PASS_{r.upper()}"]}
+             "db_pass": os.environ[f"DB_PASS_{r.upper()}"]}
          for r in ("app", "consulta", "admin")}
 ETIQUETAS = {"app": ("Operación", "Registra rescates, adopciones y atención médica."),
              "consulta": ("Consulta", "Solo lectura: listados y reportes."),
-             "admin": ("Administración", "Control total, catálogos y configuración.")}
+             "admin": ("Administración", "Administra los datos y las cuentas de acceso.")}
 
 T, E, A = {"app", "consulta", "admin"}, {"app", "admin"}, {"admin"}
 # slug, titulo, seccion, tabla (None = sin tabla aun), roles que la ven, pendiente
@@ -55,9 +56,7 @@ _P = [
  ("veterinario", "Veterinarios", "Personas", "veterinario", T, "Cédula y atenciones."),
  ("zona", "Zonas", "Catálogos", "zona", E, "CRUD de zonas."),
  ("reportes", "Reportes", "Análisis", None, T, "Consultas del álgebra (práctica 6-8) como reportes con filtros y exportar CSV."),
- ("usuarios", "Usuarios y roles", "Administración", None, A, "Tabla de cuentas con contraseña hasheada; migración nueva."),
- ("auditoria", "Auditoría", "Administración", None, A, "Bitácora de cambios (quién, qué, cuándo)."),
- ("configuracion", "Configuración", "Administración", None, A, "Parámetros del sistema."),
+ ("usuarios", "Usuarios y roles", "Administración", None, A, ""),
 ]
 PAGINAS = {s: dict(slug=s, titulo=t, seccion=sec, tabla=tb, roles=r, pendiente=p)
            for s, t, sec, tb, r, p in _P}
@@ -70,8 +69,8 @@ CONTADORES = [("Animales en cuidado", "animal", "estado_actual NOT IN ('adoptado
               ("Hogares activos", "hogar_temporal", "activo")]
 
 
-def conectar():
-    r = ROLES[session["rol"]]
+def conectar(rol=None):
+    r = ROLES[rol or session["rol"]]
     return psycopg.connect(
         host=os.getenv("DB_HOST", "db"), port=os.getenv("DB_PORT", "5432"),
         dbname=os.environ["DB_NAME"], user=r["db_user"], password=r["db_pass"],
@@ -81,8 +80,16 @@ def conectar():
 def login_requerido(f):
     @wraps(f)
     def interno(*a, **k):
-        if "rol" not in session:
+        usuario = session.get("usuario")
+        if not usuario:
+            session.clear()
             return redirect(url_for("login"))
+        with conectar("admin") as conn:
+            account = conn.execute("SELECT rol FROM public.cuenta WHERE usuario=%s AND activa", (usuario,)).fetchone()
+        if not account:
+            session.clear()
+            return redirect(url_for("login"))
+        session["rol"] = account["rol"]
         return f(*a, **k)
     return interno
 
@@ -138,12 +145,52 @@ def database_unavailable(_error):
 @app.route("/login", methods=["GET", "POST"])
 def login():
     if request.method == "POST":
-        rol, clave = request.form.get("rol", ""), request.form.get("password", "")
-        if rol in ROLES and hmac.compare_digest(clave, ROLES[rol]["login_pass"]):
-            session["rol"] = rol
+        username = request.form.get("usuario", "").strip().lower()
+        with conectar("admin") as conn:
+            account = conn.execute("SELECT usuario, rol, clave_hash FROM public.cuenta WHERE usuario=%s AND activa",
+                                   (username,)).fetchone()
+        if account and check_password_hash(account["clave_hash"], request.form.get("password", "")):
+            session.clear()
+            session.update(usuario=account["usuario"], rol=account["rol"])
             return redirect(url_for("panel"))
-        flash("Rol o contraseña incorrectos.")
-    return render_template("login.html", roles=ETIQUETAS)
+        flash("Usuario o contraseña incorrectos.")
+    return render_template("login.html")
+
+
+@app.route("/m/usuarios", methods=["GET", "POST"])
+@login_requerido
+def usuarios():
+    pagina_autorizada("usuarios")
+    with conectar() as conn:
+        if request.method == "POST":
+            form = request.form
+            username = form.get("usuario", "").strip().lower()
+            action = form.get("accion")
+            if action == "crear":
+                password = form.get("password", "")
+                if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,63}", username):
+                    flash("Usa letras sin acentos, números, puntos, guiones o guiones bajos para el usuario.")
+                elif form.get("rol") not in ROLES or len(password) < 8:
+                    flash("Selecciona un rol y escribe una contraseña de al menos 8 caracteres.")
+                else:
+                    created = conn.execute("INSERT INTO public.cuenta (usuario, clave_hash, rol) VALUES (%s,%s,%s) "
+                                           "ON CONFLICT DO NOTHING", (username, generate_password_hash(password), form["rol"]))
+                    flash("Cuenta creada." if created.rowcount else "Ese usuario ya existe.")
+            elif action == "desactivar":
+                conn.execute("LOCK TABLE public.cuenta IN SHARE ROW EXCLUSIVE MODE")
+                if username == session["usuario"]:
+                    flash("Tu cuenta debe permanecer activa mientras administras los usuarios.")
+                elif conn.execute("SELECT 1 FROM public.cuenta WHERE usuario=%s AND activa AND rol='admin'",
+                                  (session["usuario"],)).fetchone():
+                    conn.execute("UPDATE public.cuenta SET activa=false WHERE usuario=%s", (username,))
+                    flash("Cuenta desactivada.")
+                else:
+                    abort(403)
+            else:
+                abort(400)
+            return redirect(url_for("usuarios"))
+        accounts = conn.execute("SELECT usuario, rol, activa FROM public.cuenta ORDER BY usuario").fetchall()
+    return render_template("usuarios.html", accounts=accounts, roles=ETIQUETAS)
 
 
 @app.get("/logout")

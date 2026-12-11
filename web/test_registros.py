@@ -4,6 +4,7 @@ import json
 import unittest
 from uuid import uuid4
 
+from account_fixtures import use_test_role
 from app import app
 from registros import KEYS
 
@@ -17,7 +18,7 @@ class RecordViewsTest(unittest.TestCase):
 
     def login(self, role):
         with self.client.session_transaction() as session:
-            session["rol"] = role
+            use_test_role(session, role)
             session["_csrf"] = self.token
 
     def test_all_record_pages(self):

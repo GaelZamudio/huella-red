@@ -8,6 +8,7 @@ h1{font-size:1.9rem;margin:.2rem 0}h2{font-size:1.25rem;margin-top:0}h3{margin:0
 .brand{display:flex;align-items:center;gap:.55rem;color:#fff;text-decoration:none;font-size:1.3rem;margin:.2rem .5rem 1rem}
 .side h4{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:#7fb3a3;margin:1.1rem .7rem .3rem}
 .nav{display:block;color:#cfe3dc;text-decoration:none;padding:.4rem .7rem;border-radius:8px}
+summary.nav{cursor:pointer}
 .nav:hover{background:#184a40}.nav.on{background:var(--brand);color:#fff}
 .yo{margin-top:1.4rem;padding:.8rem;border-radius:10px;background:#0c2e27;font-size:.85rem}.yo a{color:#f3c9a1}
 main{padding:1.8rem clamp(1rem,4vw,2.6rem) 3rem;max-width:1180px;width:100%}
