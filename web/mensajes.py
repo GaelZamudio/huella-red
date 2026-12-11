@@ -9,6 +9,15 @@ class FormError(ValueError):
 
 
 CONSTRAINTS = {
+    "ck_foster_active_adoption": "Este animal tiene una adopción vigente. Para asignarle un hogar, registra primero su devolución.",
+    "ck_dose_species": "Selecciona una vacuna para la especie de este animal.",
+    "ck_vaccine_species_history": "La especie elegida es incompatible con las dosis ya registradas.",
+    "ck_medical_detail_type": "Selecciona una atención del mismo tipo que el detalle que quieres registrar.",
+    "ck_visit_reclassification": "Esta atención ya tiene detalles registrados. El tipo elegido es incompatible con esos datos.",
+    "ck_foster_occupancy": "La capacidad del hogar no alcanza para las estancias abiertas. Revisa el cupo disponible.",
+    "ck_foster_active": "El hogar está inactivo. Elige un hogar activo para la estancia.",
+    "ck_foster_species": "Este hogar no acepta la especie del animal. Elige otro hogar.",
+    "ck_next_dose_schedule": "La próxima dosis debe ser hoy o después. Si el refuerzo calculado ya venció, elige una nueva fecha.",
     "uq_vacunacion_dosis": "Este animal ya tiene registrada esa dosis de la vacuna. Revisa su historial.",
     "uq_vacuna_nombre_especie": "Esa vacuna ya existe para esta especie. Selecciónala del catálogo.",
     "ck_atencion_fecha_no_futura": "La fecha de la atención debe ser hoy o anterior.",
@@ -24,8 +33,11 @@ CONSTRAINTS = {
     "ck_rescate_fecha_hora": "El rescate debe tener una fecha y hora anteriores o iguales al momento actual.",
     "ck_animal_fecha_nacimiento": "La fecha de nacimiento debe ser hoy o anterior.",
     "ck_estancia_fechas": "La salida del hogar debe ocurrir el día del ingreso o después.",
+    "ck_estancia_salida_no_futura": "La fecha de salida del hogar debe ser hoy o anterior.",
     "ck_estancia_motivo_salida": "Indica la fecha de salida junto con el motivo.",
     "ck_adopcion_motivo_devolucion": "Indica la fecha de devolución junto con el motivo.",
+    "ck_adopcion_devolucion_no_futura": "La fecha de devolución debe ser hoy o anterior.",
+    "ck_adopcion_conservar_devolucion": "La devolución ya está registrada. Puedes corregir su fecha o motivo, pero la fecha es obligatoria.",
     "ck_seguimiento_fecha": "El seguimiento debe ocurrir el día de la adopción o después.",
     "ck_vacuna_intervalo": "El intervalo de refuerzo debe ser de al menos un día.",
 }

@@ -5,6 +5,7 @@
 {% elif rol != 'consulta' and allow_create %}
 <a class="btn" href="{{ url_for(create_view) if create_view else url_for('registro_form',table=table,action='nuevo') }}">{{ 'Ir a solicitudes' if table == 'adopcion' else 'Registrar' }}</a>
 {% endif %}</div>
+{% if table == 'hogar_especie' %}<p>Un hogar sin especies configuradas acepta cualquier especie. Al agregar la primera, solo acepta las que figuren en su lista.</p>{% endif %}
 {% if rol != 'consulta' and table in ('vacunacion','cirugia','tratamiento') %}
 <p><a href="{{ url_for('registro_form',table=table,action='nuevo') }}">Completar una atención ya registrada</a></p>{% endif %}
 {% if rol != 'consulta' and table in ('adopcion','hogar_temporal') %}

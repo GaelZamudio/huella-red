@@ -208,9 +208,9 @@ def rescate_nuevo():
         if request.method == "POST":
             f = request.form
             try:
-                # Los id no son automaticos en el esquema: se calculan aqui.
-                nuevo = c.execute("SELECT COALESCE(MAX(id_rescate), 0) + 1 AS id "
-                                  "FROM rescate").fetchone()["id"]
+                key = {}
+                registros.assign_number(c, "rescate", key)
+                nuevo = key["id_rescate"]
                 c.execute("INSERT INTO rescate (id_rescate, descripcion_lugar, fecha_hora, "
                           "condicion_inicial, tipo_ingreso, id_zona) VALUES (%s,%s,%s,%s,%s,%s)",
                           (nuevo, f["descripcion_lugar"], f["fecha_hora"],

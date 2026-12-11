@@ -26,15 +26,26 @@ Open [HuellaRed on localhost](http://localhost:8000). The `postgres` and `web` s
 1. Sign in as **Operación** with the password configured in `LOGIN_PASS_APP`.
 2. Open **Rescates** and choose a rescue. In **Animales**, open an animal's profile to see its origin and timeline.
 3. Open **Adopciones → Solicitudes**. On a fresh database, the seed includes three pending requests. Approve one to create an adoption.
-4. Check **Adopciones** and reopen the animal's profile. The adoption and change of animal status are committed together. This step updates the local demo data.
+4. Check **Adopciones** and reopen the animal's profile. Approval records the handover to the adopter. In one transaction, HuellaRed records the adoption, marks the animal as adopted, closes its open foster stay (if any) on the adoption date with the reason **Adopción**, and rejects other pending requests for that animal. This step updates the local demo data.
 
 ## Working with records
+
+Recording a return date on an active adoption moves the animal back to **rescatado** in the same transaction. Staff can review the animal before marking it available for adoption again.
+After a return is recorded, staff can correct its date or reason. The date must remain present so the adoption stays closed.
 
 The module lists support search and pagination. In **Animales**, **Rescates** and **Solicitudes**, use **Ver registros y detalles** to open the underlying records. Forms use existing people, zones, animals and other related records as selectable values. The available actions depend on the active role.
 
 To record a vaccination, open an animal's profile and choose **Registrar atención → Vacunación**. Select a vaccine or add one to the catalog in the same form, enter the dose number and save. Leaving the next dose date blank uses the vaccine's booster interval when available. The visit and its details are committed together and appear in the animal's timeline. The same form supports consultations, surgery and treatment. Open **Salud** to start a visit without first selecting an animal or to review recent visits across animals.
 
 The animal profile also links to foster placement. Select **Asignar hogar temporal** to start a stay or **Registrar salida del hogar** to update an open stay.
+
+While an adoption is active, the animal cannot enter another foster home or reopen a stay. Recording the return makes foster placement available again.
+
+Each vaccine dose must match the animal's species, including doses entered through the record editor. Catalog edits must preserve the species compatibility of previously administered doses.
+
+Each open stay occupies one place. PostgreSQL checks the home's active status and capacity on admission or reopening. Record the departure once the animal has left, using today's date or an earlier date. Saving the departure frees the place. A capacity change must accommodate all current residents.
+
+A foster home with an empty species list accepts any species. When the list has entries, new admissions, transfers into the home and reopened stays must match one of them. Removing the last entry makes the home unrestricted again.
 
 Under **Reportes**, filter animals by species to see counts by rescue location and current status. **Descargar CSV** exports the same filtered report.
 

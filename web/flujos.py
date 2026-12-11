@@ -4,16 +4,18 @@ Se importa desde app.py. Estas rutas tienen prioridad sobre el listado generico 
 import csv
 from io import StringIO
 
-from flask import Response, abort, flash, redirect, render_template, request, url_for
+from flask import Response, abort, flash, redirect, render_template, request, session, url_for
 from mensajes import FormError
 import psycopg
 from psycopg import sql
 
 from app import TIPOS_INGRESO, app, conectar, login_requerido, msg, pagina_autorizada
 from salud import TITLES, VISITS
+from registros import assign_number
 
 ESTADOS = ["rescatado", "en_atencion", "en_hogar_temporal", "disponible_adopcion", "adoptado", "fallecido"]
 ESPECIES = ["perro", "gato", "otro"]
+ESTADOS_MANUALES = [estado for estado in ESTADOS if estado != "adoptado"]
 
 
 @app.get("/m/reportes")
@@ -64,12 +66,6 @@ def ejecutar(accion, ok, destino):
     return redirect(destino)
 
 
-def siguiente_id(c, tabla, col):  # un solo lugar para cambiar cuando haya ids autogenerados
-    q = sql.SQL("SELECT COALESCE(MAX({}), 0) + 1 AS n FROM {}").format(
-        sql.Identifier(col), sql.Identifier(tabla))
-    return c.execute(q).fetchone()["n"]
-
-
 def dia(x):
     return x.date() if hasattr(x, "date") else x
 
@@ -115,7 +111,9 @@ def animal_nuevo():
         f, nuevo = request.form, []
 
         def alta(c):
-            n = siguiente_id(c, "animal", "id_animal")
+            key = {}
+            assign_number(c, "animal", key)
+            n = key["id_animal"]
             c.execute("INSERT INTO animal (id_animal, nombre, especie, sexo, fecha_nacimiento_aprox, "
                       "color, senas, id_rescate) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
                       (n, f.get("nombre") or None, f["especie"], f["sexo"], f.get("nacimiento") or None,
@@ -163,29 +161,42 @@ def animal_ficha(id):
             for s in c.execute("SELECT s.fecha_solicitud, s.estado, p.nombres || ' ' || p.ap_paterno AS quien "
                                "FROM solicitud_adopcion s JOIN persona p USING (id_persona) WHERE s.id_animal = %s", (id,)):
                 ev.append((s["fecha_solicitud"], f"Solicitud de adopción ({s['estado']})", s["quien"]))
+            adopcion_vigente = False
             for d in c.execute("SELECT d.fecha_adopcion, d.fecha_devolucion, d.motivo_devolucion, "
                                "p.nombres || ' ' || p.ap_paterno AS quien FROM adopcion d "
                                "JOIN persona p USING (id_persona) WHERE d.id_animal = %s", (id,)):
                 ev.append((d["fecha_adopcion"], "Adoptado", d["quien"]))
                 if d["fecha_devolucion"]:
                     ev.append((d["fecha_devolucion"], "Devuelto", d["motivo_devolucion"]))
+                else:
+                    adopcion_vigente = True
             for m in c.execute(VISITS + " WHERE m.id_animal = %s", (id,)):
                 ev.append((m["fecha"], TITLES[m["tipo"]], m["detalle"]))
     except psycopg.Error as e:
         flash(msg(e))
         return redirect(url_for("animales"))
     ev = sorted(((dia(f), t, d) for f, t, d in ev), key=lambda x: x[0], reverse=True)
-    return render_template("animal_ficha.html", a=a, sub=sub, ev=ev, estados=ESTADOS, estancia=estancia)
+    return render_template("animal_ficha.html", a=a, sub=sub, ev=ev, estados=ESTADOS_MANUALES,
+                           estancia=estancia, adopcion_vigente=adopcion_vigente)
 
 
 @app.post("/m/animal/<int:id>/estado")
 @login_requerido
 def animal_estado(id):
+    if session["rol"] not in ("app", "admin"):
+        abort(403)
     estado = request.form.get("estado", "")
-    if estado not in ESTADOS:
+    if estado not in ESTADOS_MANUALES:
         abort(400)
-    return ejecutar(lambda c: c.execute("UPDATE animal SET estado_actual = %s WHERE id_animal = %s",
-                                        (estado, id)), "Estado actualizado.", url_for("animal_ficha", id=id))
+
+    def actualizar(c):
+        if not c.execute("SELECT id_animal FROM animal WHERE id_animal=%s FOR UPDATE", (id,)).fetchone():
+            abort(404)
+        if c.execute("SELECT 1 FROM adopcion WHERE id_animal=%s AND fecha_devolucion IS NULL", (id,)).fetchone():
+            raise FormError("El animal tiene una adopción vigente. Revisa su registro en Adopciones.")
+        c.execute("UPDATE animal SET estado_actual=%s WHERE id_animal=%s", (estado, id))
+
+    return ejecutar(actualizar, "Estado actualizado.", url_for("animal_ficha", id=id))
 
 
 # ---------- Solicitudes de adopcion ----------
@@ -206,15 +217,25 @@ def solicitudes():
     return render_template("solicitudes.html", filas=filas, estado=est, animales=animales_, adoptantes=adoptantes)
 
 
+def exigir_disponibilidad(c, animal):
+    disponible = c.execute("SELECT id_animal FROM animal WHERE id_animal = %s "
+                           "AND estado_actual = 'disponible_adopcion' FOR UPDATE", (animal,)).fetchone()
+    if not disponible:
+        raise FormError("El animal ya no está disponible para adopción.")
+
+
 @app.post("/m/solicitud_adopcion/nueva")
 @login_requerido
 def solicitud_nueva():
     pagina_autorizada("solicitud_adopcion")
     f = request.form
-    return ejecutar(lambda c: c.execute(
-        "INSERT INTO solicitud_adopcion (id_animal, id_persona, observaciones) VALUES (%s,%s,%s)",
-        (int(f["id_animal"]), int(f["id_persona"]), f.get("observaciones") or None)),
-        "Solicitud registrada.", url_for("solicitudes"))
+    def registrar(c):
+        animal = int(f["id_animal"])
+        exigir_disponibilidad(c, animal)
+        c.execute("INSERT INTO solicitud_adopcion (id_animal, id_persona, observaciones) VALUES (%s,%s,%s)",
+                  (animal, int(f["id_persona"]), f.get("observaciones") or None))
+
+    return ejecutar(registrar, "Solicitud registrada.", url_for("solicitudes"))
 
 
 @app.post("/m/solicitud_adopcion/resolver")
@@ -222,9 +243,14 @@ def solicitud_nueva():
 def solicitud_resolver():
     pagina_autorizada("solicitud_adopcion")
     f = request.form
-    animal_, persona, fecha, accion = int(f["id_animal"]), int(f["id_persona"]), f["fecha"], f["accion"]
+    accion = f.get("accion")
+    if accion not in ("aprobar", "rechazar"):
+        abort(400)
 
     def resolver(c):
+        animal_, persona, fecha = int(f["id_animal"]), int(f["id_persona"]), f["fecha"]
+        if accion == "aprobar":
+            exigir_disponibilidad(c, animal_)
         nuevo = "aprobada" if accion == "aprobar" else "rechazada"
         if not c.execute("UPDATE solicitud_adopcion SET estado = %s WHERE id_animal = %s AND id_persona = %s "
                          "AND fecha_solicitud = %s AND estado = 'pendiente'", (nuevo, animal_, persona, fecha)).rowcount:
@@ -233,6 +259,8 @@ def solicitud_resolver():
             c.execute("INSERT INTO adopcion (id_animal, id_persona, fecha_adopcion) VALUES (%s,%s,CURRENT_DATE)",
                       (animal_, persona))
             c.execute("UPDATE animal SET estado_actual = 'adoptado' WHERE id_animal = %s", (animal_,))
+            c.execute("UPDATE estancia SET fecha_fin = CURRENT_DATE, motivo_salida = 'Adopción' "
+                      "WHERE id_animal = %s AND fecha_fin IS NULL", (animal_,))
             c.execute("UPDATE solicitud_adopcion SET estado = 'rechazada' WHERE id_animal = %s "
                       "AND estado = 'pendiente'", (animal_,))
     return ejecutar(resolver, "Solicitud " + ("aprobada: adopción registrada." if accion == "aprobar"
