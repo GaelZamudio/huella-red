@@ -11,7 +11,7 @@
 {% if rol != 'consulta' %}<div class="acc">
 <a class="btn" href="{{ url_for('nueva_atencion',animal=a.id_animal) }}">Registrar atención</a>
 {% if estancia %}<a href="{{ url_for('registro_form',table='estancia',action='editar',**estancia) }}">Registrar salida del hogar</a>
-{% else %}<a href="{{ url_for('registro_form',table='estancia',action='nuevo',animal=a.id_animal) }}">Asignar hogar temporal</a>{% endif %}</div>
+{% elif not adopcion_vigente %}<a href="{{ url_for('registro_form',table='estancia',action='nuevo',animal=a.id_animal) }}">Asignar hogar temporal</a>{% endif %}</div>
 {% if adopcion_vigente %}<p>Este animal tiene una adopción vigente. <a href="{{ url_for('registros',table='adopcion') }}">Ver adopciones</a></p>
 {% else %}<form method="post" action="{{ url_for('animal_estado', id=a.id_animal) }}" style="margin-top:1.2rem">
 <input type="hidden" name="_csrf" value="{{ csrf }}"><label for="est">Cambiar estado</label>
