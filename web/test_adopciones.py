@@ -10,6 +10,37 @@ from app import app, conectar
 
 @unittest.skipUnless(os.getenv("HUELLARED_TEST_DB") == "1", "Requires an isolated seeded database")
 class HandoverTest(unittest.TestCase):
+    def test_manual_status_respects_active_adoption(self):
+        client = app.test_client()
+        with client.session_transaction() as s:
+            s.update(rol="app", _csrf="test")
+        url = "/m/animal/1/estado"
+        form = {"_csrf": "test", "estado": "disponible_adopcion"}
+        self.assertEqual(client.post(url, data=dict(form, estado="adoptado")).status_code, 400)
+        with app.test_request_context():
+            session["rol"] = "app"
+            with conectar() as conn, conn.transaction(force_rollback=True):
+                @contextmanager
+                def connection():
+                    with conn.transaction():
+                        yield conn
+
+                with patch("flujos.conectar", connection):
+                    conn.execute("INSERT INTO adopcion (id_animal,id_persona,fecha_adopcion) VALUES (1,3,CURRENT_DATE)")
+                    conn.execute("UPDATE animal SET estado_actual='adoptado' WHERE id_animal=1")
+                    page = client.post(url, data=form, follow_redirects=True)
+                    self.assertNotIn(b'name="estado"', page.data)
+                    status = "SELECT estado_actual FROM animal WHERE id_animal=1"
+                    self.assertEqual(conn.execute(status).fetchone()["estado_actual"], "adoptado")
+                    conn.execute("UPDATE adopcion SET fecha_devolucion=CURRENT_DATE WHERE id_animal=1")
+                    page = client.post(url, data=form, follow_redirects=True)
+                    self.assertIn(b'name="estado"', page.data)
+                    self.assertNotIn(b'value="adoptado"', page.data)
+                    self.assertEqual(conn.execute(status).fetchone()["estado_actual"], "disponible_adopcion")
+        with client.session_transaction() as s:
+            s["rol"] = "consulta"
+        self.assertEqual(client.post(url, data=form).status_code, 403)
+
     def test_return_resets_status_once(self):
         with app.test_request_context():
             session["rol"] = "app"

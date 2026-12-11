@@ -4,7 +4,7 @@ Se importa desde app.py. Estas rutas tienen prioridad sobre el listado generico 
 import csv
 from io import StringIO
 
-from flask import Response, abort, flash, redirect, render_template, request, url_for
+from flask import Response, abort, flash, redirect, render_template, request, session, url_for
 from mensajes import FormError
 import psycopg
 from psycopg import sql
@@ -15,6 +15,7 @@ from registros import assign_number
 
 ESTADOS = ["rescatado", "en_atencion", "en_hogar_temporal", "disponible_adopcion", "adoptado", "fallecido"]
 ESPECIES = ["perro", "gato", "otro"]
+ESTADOS_MANUALES = [estado for estado in ESTADOS if estado != "adoptado"]
 
 
 @app.get("/m/reportes")
@@ -160,29 +161,42 @@ def animal_ficha(id):
             for s in c.execute("SELECT s.fecha_solicitud, s.estado, p.nombres || ' ' || p.ap_paterno AS quien "
                                "FROM solicitud_adopcion s JOIN persona p USING (id_persona) WHERE s.id_animal = %s", (id,)):
                 ev.append((s["fecha_solicitud"], f"Solicitud de adopción ({s['estado']})", s["quien"]))
+            adopcion_vigente = False
             for d in c.execute("SELECT d.fecha_adopcion, d.fecha_devolucion, d.motivo_devolucion, "
                                "p.nombres || ' ' || p.ap_paterno AS quien FROM adopcion d "
                                "JOIN persona p USING (id_persona) WHERE d.id_animal = %s", (id,)):
                 ev.append((d["fecha_adopcion"], "Adoptado", d["quien"]))
                 if d["fecha_devolucion"]:
                     ev.append((d["fecha_devolucion"], "Devuelto", d["motivo_devolucion"]))
+                else:
+                    adopcion_vigente = True
             for m in c.execute(VISITS + " WHERE m.id_animal = %s", (id,)):
                 ev.append((m["fecha"], TITLES[m["tipo"]], m["detalle"]))
     except psycopg.Error as e:
         flash(msg(e))
         return redirect(url_for("animales"))
     ev = sorted(((dia(f), t, d) for f, t, d in ev), key=lambda x: x[0], reverse=True)
-    return render_template("animal_ficha.html", a=a, sub=sub, ev=ev, estados=ESTADOS, estancia=estancia)
+    return render_template("animal_ficha.html", a=a, sub=sub, ev=ev, estados=ESTADOS_MANUALES,
+                           estancia=estancia, adopcion_vigente=adopcion_vigente)
 
 
 @app.post("/m/animal/<int:id>/estado")
 @login_requerido
 def animal_estado(id):
+    if session["rol"] not in ("app", "admin"):
+        abort(403)
     estado = request.form.get("estado", "")
-    if estado not in ESTADOS:
+    if estado not in ESTADOS_MANUALES:
         abort(400)
-    return ejecutar(lambda c: c.execute("UPDATE animal SET estado_actual = %s WHERE id_animal = %s",
-                                        (estado, id)), "Estado actualizado.", url_for("animal_ficha", id=id))
+
+    def actualizar(c):
+        if not c.execute("SELECT id_animal FROM animal WHERE id_animal=%s FOR UPDATE", (id,)).fetchone():
+            abort(404)
+        if c.execute("SELECT 1 FROM adopcion WHERE id_animal=%s AND fecha_devolucion IS NULL", (id,)).fetchone():
+            raise FormError("El animal tiene una adopción vigente. Revisa su registro en Adopciones.")
+        c.execute("UPDATE animal SET estado_actual=%s WHERE id_animal=%s", (estado, id))
+
+    return ejecutar(actualizar, "Estado actualizado.", url_for("animal_ficha", id=id))
 
 
 # ---------- Solicitudes de adopcion ----------
