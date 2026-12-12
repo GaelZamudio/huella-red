@@ -1,16 +1,64 @@
-{% extends "base.html" %}{% block c %}
-<div class="cab"><div><h1>Panel</h1><p>Resumen de la operación de HuellaRed.</p></div>
-{% if rol in ('app','admin') %}<a class="btn" href="{{ url_for('rescate_nuevo') }}">+ Registrar rescate</a>{% endif %}</div>
-<div class="grid">{% for n, v in cifras %}<div class="card stat"><b>{{ v }}</b><span>{{ n }}</span></div>{% endfor %}</div>
-<div class="dos">
-<div class="card"><h2>Últimos rescates</h2>
-{% if recientes %}<div class="tabla"><table><thead><tr><th>#</th><th>Fecha</th><th>Ingreso</th><th>Zona</th></tr></thead><tbody>
-{% for r in recientes %}<tr><td>{{ r.id_rescate }}</td><td>{{ r.fecha_hora.strftime('%d/%m/%Y %H:%M') }}</td><td>{{ r.tipo_ingreso.replace('_',' ') }}</td><td>{{ r.colonia }}, {{ r.municipio }}</td></tr>{% endfor %}</tbody></table></div>
-{% else %}<p class="vacio">Aún no hay rescates registrados.</p>{% endif %}</div>
-<div class="card"><h2>Animales por estado</h2>
-{% set mx = (por_estado|map(attribute='n')|max) if por_estado else 1 %}
-{% for r in por_estado %}<div class="barra-e"><span style="width:9.5rem">{{ r.estado.replace('_',' ') }}</span><i style="width:{{ (r.n/mx*100)|round }}%"></i><b>{{ r.n }}</b></div>
-{% else %}<p class="vacio">Sin animales todavía.</p>{% endfor %}
-<p><a class="btn sec" href="{{ url_for('animales') }}">Ver animales</a></p></div>
+{% extends "base.html" %}
+{% block t %}Panel de operación · HuellaRed{% endblock %}
+{% block c %}
+<div class="dashboard">
+  <header class="cab">
+    <h1>Panel de operación</h1>
+    {% if rol in ('app', 'admin') %}
+    <a class="btn" href="{{ url_for('rescate_nuevo') }}">+ Registrar rescate</a>
+    {% endif %}
+  </header>
+
+  {% if cifras %}
+  <dl class="dashboard-metrics">
+    {% for nombre, valor in cifras %}
+    <div><dt>{{ nombre }}</dt><dd>{{ valor }}</dd></div>
+    {% endfor %}
+  </dl>
+  {% endif %}
+
+  <div class="dashboard-columns">
+    <section class="dashboard-states">
+      <h2>Animales por estado</h2>
+      {% if por_estado %}
+      <div class="dashboard-ring">
+        <canvas id="state-chart" aria-hidden="true"></canvas>
+        <div><strong>{{ por_estado|sum(attribute='n') }}</strong><span>en total</span></div>
+      </div>
+      {% set etiquetas = {'rescatado':'Rescatado', 'en_atencion':'En atención', 'en_hogar_temporal':'En hogar temporal', 'disponible_adopcion':'Disponible para adopción', 'adoptado':'Adoptado', 'fallecido':'Fallecido'} %}
+      <ul class="state-legend">
+        {% for grupo in por_estado %}
+        <li><a href="{{ url_for('animales', estado=grupo.estado) }}" data-state="{{ grupo.estado }}">
+          <span>{{ etiquetas.get(grupo.estado, grupo.estado) }}</span><b>{{ grupo.n }}</b>
+        </a></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p>Aún no hay animales registrados.</p>{% endif %}
+    </section>
+
+    <section class="dashboard-rescues card">
+      <header><h2>Últimos rescates</h2><a href="{{ url_for('rescates') }}">Ver rescates →</a></header>
+      {% if recientes %}
+      <ol>
+        {% for r in recientes %}
+        <li>
+          <time datetime="{{ r.fecha_hora.isoformat() }}">
+            <b>{{ r.fecha_hora.strftime('%d') }}</b>
+            {{ ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][r.fecha_hora.month - 1] }}
+          </time>
+          <div><strong>{{ r.colonia }}, {{ r.municipio }}</strong>
+            <small>Rescate #{{ r.id_rescate }} · {{ r.fecha_hora.strftime('%Y · %H:%M') }}</small>
+          </div>
+          <span class="rescue-kind">{{ r.tipo_ingreso.replace('_',' ')|capitalize }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}<p>Aún no hay rescates registrados.</p>{% endif %}
+    </section>
+  </div>
 </div>
+{% if por_estado %}
+<script defer src="{{ url_for('static',filename='chart.umd.min.js') }}"></script>
+<script defer src="{{ url_for('static',filename='panel.js') }}"></script>
+{% endif %}
 {% endblock %}
