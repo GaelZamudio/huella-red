@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block c %}
 <h1>Usuarios y roles</h1>
 <details class="card"><summary>Crear cuenta</summary>
-<form method="post">
+<form class="form-grid" method="post">
   <input type="hidden" name="_csrf" value="{{ csrf }}"><input type="hidden" name="accion" value="crear">
   <label>Usuario<input name="usuario" maxlength="64" required></label>
   <label>Contraseña<input type="password" name="password" autocomplete="new-password" minlength="8" required></label>

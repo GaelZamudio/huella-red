@@ -142,10 +142,24 @@ def registros(table):
     q = request.args.get("q", "").strip()
     offset = max(0, request.args.get("pagina", 1, type=int) - 1) * 50
     with conectar() as conn:
-        rows = conn.execute(sql.SQL(
-            "SELECT r.* FROM {} AS r WHERE strpos(lower(r::text), lower(%s)) > 0 "
-            "ORDER BY {} DESC LIMIT 51 OFFSET %s"
-        ).format(sql.Identifier(table), identifiers(KEYS[table])), (q, offset)).fetchall()
+        if table == "hogar_temporal":
+            rows = conn.execute("""
+                SELECT h.*, z.colonia, z.municipio, concat_ws(' ', p.nombres, p.ap_paterno,
+                       p.ap_materno) AS responsable,
+                       (SELECT count(*) FROM estancia e WHERE e.id_hogar = h.id_hogar
+                        AND e.fecha_fin IS NULL) AS ocupados,
+                       (SELECT string_agg(s.especie::text, ', ' ORDER BY s.especie)
+                        FROM hogar_especie s WHERE s.id_hogar = h.id_hogar) AS especies
+                FROM hogar_temporal h JOIN zona z USING (id_zona) JOIN persona p USING (id_persona)
+                WHERE strpos(lower(concat_ws(' ', h::text, z.colonia, z.municipio,
+                             p.nombres, p.ap_paterno, p.ap_materno)), lower(%s)) > 0
+                ORDER BY h.id_hogar DESC LIMIT 51 OFFSET %s
+            """, (q, offset)).fetchall()
+        else:
+            rows = conn.execute(sql.SQL(
+                "SELECT r.* FROM {} AS r WHERE strpos(lower(r::text), lower(%s)) > 0 "
+                "ORDER BY {} DESC LIMIT 51 OFFSET %s"
+            ).format(sql.Identifier(table), identifiers(KEYS[table])), (q, offset)).fetchall()
     return render_template("registros.html", table=table, title=title, rows=rows[:50],
                            more=len(rows) > 50, page=offset // 50 + 1, q=q,
                            keys=KEYS[table], create_view=CREATE_VIEWS.get(table),

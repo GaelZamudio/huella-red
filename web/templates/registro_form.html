@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block c %}
 <h1>{{ title }} · {{ {'nuevo':'Registrar','editar':'Editar','eliminar':'Eliminar'}[action] }}</h1>
-<form method="post" class="card"><input type="hidden" name="_csrf" value="{{ csrf }}">
+<form method="post" class="card form-grid"><input type="hidden" name="_csrf" value="{{ csrf }}">
 {% if action == 'eliminar' %}
 <p>Confirma el registro que deseas eliminar. También se eliminarán los detalles dependientes que el esquema marque en cascada.</p>
 <dl>{% for k,v in row.items() %}<dt>{{ k|field_label(table) }}</dt><dd>{{ v if v is not none else '—' }}</dd>{% endfor %}</dl>
@@ -18,6 +18,6 @@
 {% else %}
 <input name="{{ f.name }}" type="{{ f.kind }}" value="{{ value|string|replace(' ','T') if value is not none and f.kind == 'datetime-local' else value if value is not none else '' }}" {{ 'required' if f.required }} {% if f.length %}maxlength="{{ f.length }}"{% endif %}>
 {% endif %}</label>{% endfor %}{% endif %}
-<button>{{ 'Confirmar eliminación' if action == 'eliminar' else 'Guardar' }}</button>
-<a href="{{ url_for('registros',table=table) }}">Cancelar</a></form>
+<div class="form-actions"><button>{{ 'Confirmar eliminación' if action == 'eliminar' else 'Guardar' }}</button>
+<a href="{{ url_for('registros',table=table) }}">Cancelar</a></div></form>
 {% endblock %}
