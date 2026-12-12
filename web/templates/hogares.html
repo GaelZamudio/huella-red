@@ -1,4 +1,17 @@
 {% extends "base.html" %}
+{% macro occupancy(used, capacity) %}
+  {% if capacity %}
+    {% set pct = 100 * used / capacity %}
+    <div class="occupancy">
+      <div class="occupancy-label"><span>Ocupación</span><b>{{ ('%g'|format(pct|round(1)))|replace('.', ',') }} %</b></div>
+      <div class="occupancy-track" role="meter" aria-label="Ocupación" aria-valuemin="0"
+           aria-valuemax="{{ capacity }}" aria-valuenow="{{ used }}" aria-valuetext="{{ used }} de {{ capacity }} lugares ocupados">
+        <span style="width: {{ pct }}%"></span>
+      </div>
+      <small>{{ used }} {{ 'lugar ocupado' if used == 1 else 'lugares ocupados' }} · {{ capacity }} en total</small>
+    </div>
+  {% else %}<div>Sin capacidad activa</div>{% endif %}
+{% endmacro %}
 {% block t %}Hogares temporales · HuellaRed{% endblock %}
 {% block c %}
 <div class="dashboard foster-directory">
@@ -16,8 +29,7 @@
       <strong>{{ libres }}</strong> {{ 'lugar disponible' if libres == 1 else 'lugares disponibles' }}
     </div>
     <div class="foster-occupancy">
-      <span>{{ totals.ocupados }} de {{ totals.capacidad }} lugares ocupados</span>
-      {% if totals.capacidad %}<meter aria-label="Ocupación en hogares activos" min="0" max="{{ totals.capacidad }}" value="{{ totals.ocupados }}"></meter>{% endif %}
+      {{ occupancy(totals.ocupados, totals.capacidad) }}
       <small>{{ totals.activos }} {{ 'hogar activo' if totals.activos == 1 else 'hogares activos' }}</small>
     </div>
   </section>
@@ -50,8 +62,7 @@
         </span>
       </header>
       <p>{{ h.colonia }}, {{ h.municipio }}<br><small>{{ h.calle }} {{ h.numero }} · C.P. {{ h.cp }}</small></p>
-      <strong>{{ h.ocupados }} de {{ h.capacidad_max }} lugares ocupados</strong>
-      <meter aria-label="Ocupación del hogar" min="0" max="{{ h.capacidad_max }}" value="{{ h.ocupados }}"></meter>
+      {{ occupancy(h.ocupados, h.capacidad_max) }}
       <dl><dt>Especies</dt><dd>{{ h.especies|join(', ')|capitalize if h.especies else 'Cualquier especie' }}</dd>
         <dt>Responsable</dt><dd>{{ h.responsable }}</dd></dl>
       {% if rol != 'consulta' %}

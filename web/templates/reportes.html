@@ -4,16 +4,9 @@
 {% for e in especies %}<option {{ 'selected' if especie==e }}>{{ e }}</option>{% endfor %}</select></label>
 <button>Filtrar</button><button name="formato" value="csv">Descargar CSV</button></form>
 {% if rows %}
-<section class="card report-summary">
-  {% set total = rows|sum(attribute='animales') %}
-  <h2>{{ total }} {{ 'animal' if total == 1 else 'animales' }} en la selección</h2>
-  <ul class="state-counts">
-    {% for estado, grupo in rows|groupby('estado_actual') %}
-    <li><span class="badge e-{{ estado }}">{{ estado.replace('_',' ') }}</span> <strong>{{ grupo|sum(attribute='animales') }}</strong></li>
-    {% endfor %}
-  </ul>
-</section>
-<div class="card tabla"><table><thead><tr><th>Entidad</th><th>Municipio</th><th>Colonia</th><th>Especie</th><th>Estado</th><th>Animales</th></tr></thead>
-<tbody>{% for row in rows %}<tr><td>{{ row.entidad }}</td><td>{{ row.municipio }}</td><td>{{ row.colonia }}</td><td>{{ row.especie }}</td><td>{{ row.estado_actual.replace('_',' ') }}</td><td>{{ row.animales }}</td></tr>{% endfor %}</tbody></table></div>
+<div class="dashboard report-layout">
+{% include "_state_chart.html" %}
+<section class="card tabla"><h2>Detalle por zona</h2><table><thead><tr><th>Entidad</th><th>Municipio</th><th>Colonia</th><th>Especie</th><th>Estado</th><th>Animales</th></tr></thead>
+<tbody>{% for row in rows %}<tr><td>{{ row.entidad }}</td><td>{{ row.municipio }}</td><td>{{ row.colonia }}</td><td>{{ row.especie }}</td><td>{{ row.estado_actual.replace('_',' ') }}</td><td>{{ row.animales }}</td></tr>{% endfor %}</tbody></table></section></div>
 {% else %}<p class="card">Sin animales para esta selección.</p>{% endif %}
 {% endblock %}
