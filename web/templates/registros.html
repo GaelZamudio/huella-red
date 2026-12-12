@@ -8,33 +8,13 @@
 {% if table == 'hogar_especie' %}<p>Un hogar sin especies configuradas acepta cualquier especie. Al agregar la primera, solo acepta las que figuren en su lista.</p>{% endif %}
 {% if rol != 'consulta' and table in ('vacunacion','cirugia','tratamiento') %}
 <p><a href="{{ url_for('registro_form',table=table,action='nuevo') }}">Completar una atención ya registrada</a></p>{% endif %}
-{% if rol != 'consulta' and table in ('adopcion','hogar_temporal') %}
-<nav class="chips">{% if table=='adopcion' %}<a href="{{ url_for('solicitudes') }}">Solicitudes</a>
+{% if rol != 'consulta' and table == 'adopcion' %}
+<nav class="chips"><a href="{{ url_for('solicitudes') }}">Solicitudes</a>
 <a href="{{ url_for('registros',table='seguimiento') }}">Seguimientos</a>
-{% else %}<a href="{{ url_for('registros',table='estancia') }}">Estancias</a>{% endif %}</nav>{% endif %}
+</nav>{% endif %}
 {% if related %}<p class="chips">{% for slug, label in related.items() %}<a href="{{ url_for('registros',table=slug) }}">{{ label }}</a>{% endfor %}</p>{% endif %}
 <form class="filtros" method="get"><label>Buscar en los registros<input name="q" value="{{ q }}"></label><button>Buscar</button></form>
-{% if rows and table == 'hogar_temporal' %}
-<div class="cards hogares">
-  {% for hogar in rows %}
-  <article class="card">
-    <header class="cab">
-      <h2>{{ hogar.alias or 'Hogar #' ~ hogar.id_hogar }}</h2>
-      <span class="badge {{ 'e-disponible_adopcion' if hogar.activo else 'e-fallecido' }}">{{ 'Activo' if hogar.activo else 'Inactivo' }}</span>
-    </header>
-    <p>{{ hogar.calle }} {{ hogar.numero }}, {{ hogar.colonia }}, {{ hogar.municipio }} · C.P. {{ hogar.cp }}</p>
-    <strong>{{ hogar.ocupados }} de {{ hogar.capacidad_max }} lugares ocupados</strong>
-    <meter aria-label="Ocupación" min="0" max="{{ hogar.capacidad_max }}" value="{{ hogar.ocupados }}"></meter>
-    <dl><dt>Responsable</dt><dd>{{ hogar.responsable }}</dd>
-      <dt>Especies</dt><dd>{{ hogar.especies or 'Cualquier especie' }}</dd></dl>
-    {% if rol != 'consulta' %}
-    <footer class="acc"><a href="{{ url_for('registro_form',table=table,action='editar',id_hogar=hogar.id_hogar) }}">Editar hogar</a>
-      {% if allow_delete %}<a href="{{ url_for('registro_form',table=table,action='eliminar',id_hogar=hogar.id_hogar) }}">Eliminar</a>{% endif %}
-    </footer>{% endif %}
-  </article>
-  {% endfor %}
-</div>
-{% elif rows %}
+{% if rows %}
 <div class="card tabla"><table><thead><tr>{% for name in rows[0] %}<th>{{ name|field_label(table) }}</th>{% endfor %}
 {% if rol != 'consulta' %}<th>Acciones</th>{% endif %}</tr></thead><tbody>
 {% for row in rows %}<tr>{% for value in row.values() %}<td>{{ '—' if value is none else 'Sí' if value is sameas true else 'No' if value is sameas false else value }}</td>{% endfor %}

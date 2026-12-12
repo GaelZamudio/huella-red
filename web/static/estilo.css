@@ -66,7 +66,22 @@ details.card summary{cursor:pointer;font-weight:600}
 .registro-cards article { height: 100%; }
 .hogares { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
 .hogares .cab { margin-bottom: .35rem; align-items: center; }
-.hogares h2 { margin: 0; }
+.hogares h3 { margin: 0; font-size: 1.35rem; }
+.foster-summary {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 1rem 3rem;
+  padding: clamp(1.25rem, 3vw, 2.25rem); color: #fffdf4; background: var(--panel-green); border-radius: 18px;
+}
+.foster-summary > div { flex: 1 1 15rem; }
+.foster-summary strong { display: inline-block; font: 600 3.5rem/1.2 Fraunces, Georgia, serif; margin-right: .35rem; }
+.foster-occupancy small { color: #cce2d6; }
+.foster-heading { margin: 2rem 0 .75rem; align-items: center; }
+.foster-filters { display: flex; flex-wrap: wrap; align-items: end; gap: .7rem 1rem; }
+.foster-filters label { margin: 0; }
+.foster-filters label:first-child { flex: 2 1 14rem; }
+.foster-filters label:nth-child(2) { flex: 1 1 8rem; }
+.foster-toggle { align-self: center; }
+.hogares .acc { border-top: 1px solid var(--line); padding-top: .8rem; }
+.foster-directory > nav { margin-top: 1rem; }
 .hogares p { color: var(--mut); margin: 0 0 1rem; }
 meter { display: block; width: 100%; height: 1rem; accent-color: var(--brand); }
 .acc { align-items: center; }

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block t %}Hogares temporales · HuellaRed{% endblock %}
+{% block c %}
+<div class="dashboard foster-directory">
+  <header class="cab">
+    <h1>Hogares temporales</h1>
+    {% if rol != 'consulta' %}
+    <a class="btn" href="{{ url_for('registro_form', table='hogar_temporal', action='nuevo') }}">+ Registrar hogar</a>
+    {% endif %}
+  </header>
+
+  {% set libres = totals.capacidad - totals.ocupados %}
+  <section class="foster-summary" aria-labelledby="network-capacity">
+    <div>
+      <h2 id="network-capacity">Cupo de la red</h2>
+      <strong>{{ libres }}</strong> {{ 'lugar disponible' if libres == 1 else 'lugares disponibles' }}
+    </div>
+    <div class="foster-occupancy">
+      <span>{{ totals.ocupados }} de {{ totals.capacidad }} lugares ocupados</span>
+      {% if totals.capacidad %}<meter aria-label="Ocupación en hogares activos" min="0" max="{{ totals.capacidad }}" value="{{ totals.ocupados }}"></meter>{% endif %}
+      <small>{{ totals.activos }} {{ 'hogar activo' if totals.activos == 1 else 'hogares activos' }}</small>
+    </div>
+  </section>
+
+  <header class="cab foster-heading">
+    <h2>Directorio de hogares</h2>
+    <nav class="chips" aria-label="Registros relacionados">
+      {% if rol != 'consulta' %}<a href="{{ url_for('registros', table='estancia') }}">Estancias</a>{% endif %}
+      <a href="{{ url_for('registros', table='hogar_especie') }}">Especies aceptadas</a>
+    </nav>
+  </header>
+  <form class="card foster-filters" method="get">
+    <label>Hogar, zona o responsable<input type="search" name="q" value="{{ q }}"></label>
+    <label>Especie<select name="especie"><option value="">Todas</option>
+      {% for e in options %}<option value="{{ e }}" {{ 'selected' if species == e }}>{{ e|capitalize }}</option>{% endfor %}
+    </select></label>
+    <label class="foster-toggle"><input type="checkbox" name="cupo" value="libre" {{ 'checked' if available }}> Solo con cupo</label>
+    <button>Filtrar</button>
+    {% if q or species or available %}<a href="{{ url_for('registros',table='hogar_temporal') }}">Limpiar</a>{% endif %}
+  </form>
+
+  <div class="cards hogares">
+    {% for h in rows %}
+    {% set libres = h.capacidad_max - h.ocupados %}
+    <article class="card">
+      <header class="cab">
+        <h3>{{ h.alias or 'Hogar #' ~ h.id_hogar }}</h3>
+        <span class="badge {{ 'e-fallecido' if not h.activo else 'e-rescatado' if not libres else 'e-disponible_adopcion' }}">
+          {% if not h.activo %}Inactivo{% elif not libres %}Sin cupo{% else %}{{ libres }} {{ 'lugar libre' if libres == 1 else 'lugares libres' }}{% endif %}
+        </span>
+      </header>
+      <p>{{ h.colonia }}, {{ h.municipio }}<br><small>{{ h.calle }} {{ h.numero }} · C.P. {{ h.cp }}</small></p>
+      <strong>{{ h.ocupados }} de {{ h.capacidad_max }} lugares ocupados</strong>
+      <meter aria-label="Ocupación del hogar" min="0" max="{{ h.capacidad_max }}" value="{{ h.ocupados }}"></meter>
+      <dl><dt>Especies</dt><dd>{{ h.especies|join(', ')|capitalize if h.especies else 'Cualquier especie' }}</dd>
+        <dt>Responsable</dt><dd>{{ h.responsable }}</dd></dl>
+      {% if rol != 'consulta' %}
+      <footer class="acc"><a href="{{ url_for('registro_form',table='hogar_temporal',action='editar',id_hogar=h.id_hogar) }}">Editar hogar</a>
+        {% if allow_delete %}<a href="{{ url_for('registro_form',table='hogar_temporal',action='eliminar',id_hogar=h.id_hogar) }}">Eliminar</a>{% endif %}
+      </footer>{% endif %}
+    </article>
+    {% else %}
+    <p class="card vacio">{{ 'Ningún hogar coincide con los filtros.' if q or species or available else 'No hay hogares en esta página.' }}</p>
+    {% endfor %}
+  </div>
+  {% if page > 1 or more %}
+  <nav class="chips" aria-label="Páginas de hogares">
+    {% for number, label in [(page-1,'Anterior'), (page+1,'Siguiente')] if (number < page and page > 1) or (number > page and more) %}
+    <a href="{{ url_for('registros', table='hogar_temporal', pagina=number, q=q, especie=species, cupo='libre' if available else '') }}">{{ label }}</a>
+    {% endfor %}
+  </nav>{% endif %}
+</div>
+{% endblock %}
