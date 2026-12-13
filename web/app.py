@@ -1,8 +1,4 @@
-"""HuellaRed - web. El navegador pide, Flask responde, Postgres guarda.
-
-Para agregar una pagina de listado: agrega una tupla a _P (abajo). Para un
-formulario: copia rescate_nuevo() + su template y registralo en NUEVO.
-"""
+"""HuellaRed application, session handling and role-aware navigation."""
 from mensajes import msg
 
 import hmac
@@ -20,7 +16,11 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 app = Flask(__name__)
-app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)  # detras de ngrok
+app.wsgi_app = ProxyFix(app.wsgi_app, x_for=0, x_proto=1)
+if os.environ["SECRET_KEY"].strip() in ("", "agrega-una-cadena-larga-aleatoria-aqui"):
+    raise ValueError("Configura una SECRET_KEY aleatoria en .env.")
+if os.getenv("COOKIE_SECURE", "1") not in ("0", "1"):
+    raise ValueError("COOKIE_SECURE debe ser 0 o 1.")
 app.config.update(
     SECRET_KEY=os.environ["SECRET_KEY"],
     SESSION_COOKIE_SECURE=os.getenv("COOKIE_SECURE", "1") == "1",
@@ -35,32 +35,30 @@ ETIQUETAS = {"app": ("Operación", "Registra rescates, adopciones y atención m�
              "admin": ("Administración", "Administra los datos y las cuentas de acceso.")}
 
 T, E, A = {"app", "consulta", "admin"}, {"app", "admin"}, {"admin"}
-# slug, titulo, seccion, tabla (None = sin tabla aun), roles que la ven, pendiente
-_P = [
- ("rescate", "Rescates", "Operación", "rescate", T, "Filtros por zona/fecha, ficha del rescate, asignar rescatistas."),
- ("animal", "Animales", "Operación", "animal", T, "Ficha con historial, cambio de estado, genealogía (id_madre), subtipo perro/gato/otro."),
- ("estancia", "Estancias", "Operación", "estancia", E, "Asignar animal a hogar, cerrar estancia con motivo de salida."),
- ("hogar_temporal", "Hogares temporales", "Operación", "hogar_temporal", T, "Alta/edición, capacidad vs. ocupación, especies aceptadas."),
- ("solicitud_adopcion", "Solicitudes", "Adopciones", "solicitud_adopcion", E, "Aprobar/rechazar, filtro por estado."),
- ("adopcion", "Adopciones", "Adopciones", "adopcion", T, "Registrar adopción y devolución con motivo."),
- ("seguimiento", "Seguimientos", "Adopciones", "seguimiento", E, "Programar y registrar seguimientos posadopción."),
- ("atencion_medica", "Atenciones", "Salud", "atencion_medica", T, "Alta de atención y detalle según tipo."),
- ("vacunacion", "Vacunación", "Salud", "vacunacion", E, "Aplicar dosis, calcular próxima dosis."),
- ("cirugia", "Cirugías", "Salud", "cirugia", E, "Registrar cirugía y complicaciones."),
- ("tratamiento", "Tratamientos", "Salud", "tratamiento", E, "Diagnóstico y duración."),
- ("clinica", "Clínicas", "Salud", "clinica", T, "CRUD de clínicas."),
- ("vacuna", "Catálogo de vacunas", "Salud", "vacuna", T, "CRUD de catálogo."),
- ("persona", "Personas", "Personas", "persona", T, "Alta y edición; roles de la persona."),
- ("rescatista", "Rescatistas", "Personas", "rescatista", T, "Disponibilidad y rescates realizados."),
- ("adoptante", "Adoptantes", "Personas", "adoptante", T, "Perfil de vivienda e historial."),
- ("veterinario", "Veterinarios", "Personas", "veterinario", T, "Cédula y atenciones."),
- ("zona", "Zonas", "Catálogos", "zona", E, "CRUD de zonas."),
- ("reportes", "Reportes", "Análisis", None, T, "Consultas del álgebra (práctica 6-8) como reportes con filtros y exportar CSV."),
- ("usuarios", "Usuarios y roles", "Administración", None, A, ""),
+PAGES = [
+    ("rescate", "Rescates", "Operación", T),
+    ("animal", "Animales", "Operación", T),
+    ("estancia", "Estancias", "Operación", E),
+    ("hogar_temporal", "Hogares temporales", "Operación", T),
+    ("solicitud_adopcion", "Solicitudes", "Adopciones", E),
+    ("adopcion", "Adopciones", "Adopciones", T),
+    ("seguimiento", "Seguimientos", "Adopciones", E),
+    ("atencion_medica", "Atenciones", "Salud", T),
+    ("vacunacion", "Vacunación", "Salud", E),
+    ("cirugia", "Cirugías", "Salud", E),
+    ("tratamiento", "Tratamientos", "Salud", E),
+    ("clinica", "Clínicas", "Salud", T),
+    ("vacuna", "Catálogo de vacunas", "Salud", T),
+    ("persona", "Personas", "Personas", T),
+    ("rescatista", "Rescatistas", "Personas", T),
+    ("adoptante", "Adoptantes", "Personas", T),
+    ("veterinario", "Veterinarios", "Personas", T),
+    ("zona", "Zonas", "Catálogos", E),
+    ("reportes", "Reportes", "Análisis", T),
+    ("usuarios", "Usuarios y roles", "Administración", A),
 ]
-PAGINAS = {s: dict(slug=s, titulo=t, seccion=sec, tabla=tb, roles=r, pendiente=p)
-           for s, t, sec, tb, r, p in _P}
-NUEVO = {"rescate": "rescate_nuevo"}  # slug -> endpoint del formulario
+PAGINAS = {slug: dict(slug=slug, titulo=title, seccion=section, roles=roles)
+           for slug, title, section, roles in PAGES}
 TIPOS_INGRESO = ["rescate_en_calle", "reporte_ciudadano", "entrega_voluntaria"]
 CONTADORES = [("Animales en cuidado", "animal", "estado_actual NOT IN ('adoptado','fallecido')"),
               ("Rescates registrados", "rescate", ""),
@@ -102,6 +100,16 @@ def verificar_csrf():
             abort(400)
 
 
+@app.after_request
+def protect_responses(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "same-origin"
+    if request.endpoint != "static":
+        response.cache_control.no_store = True
+    return response
+
+
 @app.context_processor
 def contexto():
     session.setdefault("_csrf", secrets.token_hex(16))
@@ -121,8 +129,7 @@ def contexto():
     active = {"Adopciones": "adopcion", "Salud": "salud"}.get(section, active)
     return {"csrf": session["_csrf"], "rol": rol, "menu": menu, "section": section, "module": module,
             "active": active,
-            "rol_nombre": ETIQUETAS[rol][0] if rol else None,
-            "dev": os.getenv("MODO_DESARROLLO", "0") == "1"}
+            "rol_nombre": ETIQUETAS[rol][0] if rol else None}
 
 
 @app.errorhandler(403)
@@ -170,7 +177,7 @@ def usuarios():
                 password = form.get("password", "")
                 if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,63}", username):
                     flash("Usa letras sin acentos, números, puntos, guiones o guiones bajos para el usuario.")
-                elif form.get("rol") not in ROLES or len(password) < 8:
+                elif form.get("rol") not in ROLES or len(password) < 8 or not password.strip():
                     flash("Selecciona un rol y escribe una contraseña de al menos 8 caracteres.")
                 else:
                     created = conn.execute("INSERT INTO public.cuenta (usuario, clave_hash, rol) VALUES (%s,%s,%s) "
@@ -193,7 +200,7 @@ def usuarios():
     return render_template("usuarios.html", accounts=accounts, roles=ETIQUETAS)
 
 
-@app.get("/logout")
+@app.post("/logout")
 def logout():
     session.clear()
     return redirect(url_for("login"))
@@ -237,15 +244,15 @@ def pagina_autorizada(slug):
 @app.get("/m/<slug>")
 @login_requerido
 def modulo(slug):
-    p = pagina_autorizada(slug)
-    if p["tabla"]:
-        return redirect(url_for("registros", table=slug))
-    return render_template("modulo.html", p=p)
+    pagina_autorizada(slug)
+    return redirect(url_for("registros", table=slug))
 
 
 @app.route("/rescate/nuevo", methods=["GET", "POST"])
 @login_requerido
 def rescate_nuevo():
+    if session["rol"] not in E:
+        abort(403)
     with conectar() as c:
         zonas = c.execute("SELECT id_zona, colonia, municipio FROM zona "
                           "ORDER BY municipio, colonia").fetchall()
