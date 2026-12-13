@@ -64,6 +64,21 @@ details.card summary{cursor:pointer;font-weight:600}
 .card { min-width: 0; overflow-wrap: anywhere; }
 .registro-cards { margin-top: .25rem; }
 .registro-cards article { height: 100%; }
+.rescue-card {
+  display: flex; flex-direction: column; padding: 0; overflow: hidden; border-radius: 18px;
+}
+.rescue-cover { background: var(--panel-green); color: #fffdf4; padding: clamp(1rem, 2vw, 1.5rem); }
+.rescue-meta, .rescue-location { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.rescue-meta { flex-wrap: wrap; font-size: .83rem; color: #d3e7dc; }
+.rescue-intake { border: 1px solid #ffffff47; border-radius: 2rem; padding: .15rem .65rem; }
+.rescue-location { margin-top: 1.2rem; }
+.rescue-location h2 { margin: 0; font-size: clamp(1.3rem, 2vw, 1.7rem); line-height: 1.2; }
+.rescue-location p { margin: .35rem 0 0; color: #d3e7dc; }
+.rescue-count { flex: none; padding-left: 1rem; border-left: 1px solid #ffffff47; text-align: center; font-size: .83rem; }
+.rescue-count strong { display: block; font: 600 2.6rem/1.1 Fraunces, Georgia, serif; }
+.rescue-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 1rem; padding: 1.15rem 1.4rem; margin: 0; }
+.rescue-details dt { margin-bottom: .25rem; font-size: .85rem; }
+.rescue-card footer { border-top: 1px solid var(--line); margin-top: auto; padding: .65rem 1.4rem; color: var(--mut); font-size: .85rem; }
 .hogares { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); }
 .hogares .cab { margin-bottom: .35rem; align-items: center; }
 .hogares h3 { margin: 0; font-size: 1.35rem; }
@@ -122,7 +137,7 @@ main > .filtros { margin: 1rem 0; align-items: end; }
 .report-layout { display: grid; grid-template-columns: minmax(15rem, 1fr) minmax(0, 2fr); gap: 1rem; align-items: start; }
 .report-layout .tabla h2 { margin-bottom: .85rem; }
 @media (max-width: 1000px) { .report-layout { grid-template-columns: minmax(0, 1fr); } }
-.dashboard { --panel-green: #143f36; }
+:root { --panel-green: #143f36; }
 .dashboard > .cab { align-items: center; margin-bottom: 1.5rem; }
 .dashboard h1 { font-size: clamp(2rem, 3vw, 3rem); line-height: 1.15; }
 .dashboard h2 { margin: 0; font-size: 1.55rem; }
