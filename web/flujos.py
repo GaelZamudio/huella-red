@@ -2,6 +2,7 @@
 Se importa desde app.py. Estas rutas tienen prioridad sobre el listado generico /m/<slug>.
 """
 import csv
+from collections import Counter
 from io import StringIO
 
 from flask import Response, abort, flash, redirect, render_template, request, session, url_for
@@ -43,7 +44,12 @@ def reportes():
                 ("=", "+", "-", "@")) else v for v in row.values())
         return Response(output.getvalue(), mimetype="text/csv",
                         headers={"Content-Disposition": "attachment; filename=animales-por-zona.csv"})
-    return render_template("reportes.html", rows=rows, especie=especie, especies=ESPECIES)
+    counts = Counter()
+    for row in rows:
+        counts[row["estado_actual"]] += row["animales"]
+    por_estado = [{"estado": state, "n": n} for state, n in counts.most_common()]
+    return render_template("reportes.html", rows=rows, especie=especie, especies=ESPECIES,
+                           por_estado=por_estado)
 
 
 def leer(consulta, params=None):

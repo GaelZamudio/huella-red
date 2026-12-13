@@ -1,0 +1,21 @@
+    <section class="dashboard-states">
+      <h2>Animales por estado</h2>
+      {% if por_estado %}
+      <div class="dashboard-ring">
+        <canvas id="state-chart" aria-hidden="true"></canvas>
+        <div><strong>{{ por_estado|sum(attribute='n') }}</strong><span>en total</span></div>
+      </div>
+      {% set etiquetas = {'rescatado':'Rescatado', 'en_atencion':'En atención', 'en_hogar_temporal':'En hogar temporal', 'disponible_adopcion':'Disponible para adopción', 'adoptado':'Adoptado', 'fallecido':'Fallecido'} %}
+      <ul class="state-legend">
+        {% for grupo in por_estado %}
+        <li><a href="{{ url_for('animales', estado=grupo.estado, especie=especie|default(none)) }}" data-state="{{ grupo.estado }}">
+          <span>{{ etiquetas.get(grupo.estado, grupo.estado) }}</span><b>{{ grupo.n }}</b>
+        </a></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p>Aún no hay animales registrados.</p>{% endif %}
+    </section>
+{% if por_estado %}
+<script defer src="{{ url_for('static',filename='chart.umd.min.js') }}"></script>
+<script defer src="{{ url_for('static',filename='panel.js') }}"></script>
+{% endif %}

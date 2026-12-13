@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block c %}
 <h1>Registrar animal</h1>
-<form method="post"><input type="hidden" name="_csrf" value="{{ csrf }}">
+<form class="form-grid" method="post"><input type="hidden" name="_csrf" value="{{ csrf }}">
 <label>Nombre (opcional)<input name="nombre" maxlength="50"></label>
 <label>Especie<select name="especie" id="esp" required>{% for e in especies %}<option>{{ e }}</option>{% endfor %}</select></label>
 <label>Sexo<select name="sexo" required><option>hembra</option><option>macho</option></select></label>

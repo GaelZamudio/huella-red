@@ -3,7 +3,10 @@
 <form class="filtros" method="get"><label>Especie<select name="especie"><option value="">Todas</option>
 {% for e in especies %}<option {{ 'selected' if especie==e }}>{{ e }}</option>{% endfor %}</select></label>
 <button>Filtrar</button><button name="formato" value="csv">Descargar CSV</button></form>
-{% if rows %}<div class="card tabla"><table><thead><tr><th>Entidad</th><th>Municipio</th><th>Colonia</th><th>Especie</th><th>Estado</th><th>Animales</th></tr></thead>
-<tbody>{% for row in rows %}<tr>{% for value in row.values() %}<td>{{ value }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+{% if rows %}
+<div class="dashboard report-layout">
+{% include "_state_chart.html" %}
+<section class="card tabla"><h2>Detalle por zona</h2><table><thead><tr><th>Entidad</th><th>Municipio</th><th>Colonia</th><th>Especie</th><th>Estado</th><th>Animales</th></tr></thead>
+<tbody>{% for row in rows %}<tr><td>{{ row.entidad }}</td><td>{{ row.municipio }}</td><td>{{ row.colonia }}</td><td>{{ row.especie }}</td><td>{{ row.estado_actual.replace('_',' ') }}</td><td>{{ row.animales }}</td></tr>{% endfor %}</tbody></table></section></div>
 {% else %}<p class="card">Sin animales para esta selección.</p>{% endif %}
 {% endblock %}

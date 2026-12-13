@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block c %}
 <h1>Registrar rescate</h1>
-<form method="post">
+<form class="form-grid" method="post">
   <input type="hidden" name="_csrf" value="{{ csrf }}">
   <label>Lugar del rescate
     <input name="descripcion_lugar" maxlength="200" required value="{{ v.get('descripcion_lugar','') }}">

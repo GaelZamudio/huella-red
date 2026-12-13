@@ -5,7 +5,7 @@
 {% if name=='proxima' %} min="{{ schedule_today }}"{% endif %}
 {% if not optional %} required{% endif %}></label>{% endmacro %}
 <p><a href="{{ url_for('salud') }}">← Salud</a></p><h1>Registrar atención</h1>
-<form method="post" class="card" id="visit"><input type="hidden" name="_csrf" value="{{ csrf }}">
+<form method="post" class="card form-grid" id="visit"><input type="hidden" name="_csrf" value="{{ csrf }}">
 <label>Animal<select name="id_animal" required><option value="">Selecciona un animal</option>
 {% for a in animals %}<option value="{{ a.id_animal }}" data-species="{{ a.especie }}" {{ 'selected' if animal|string==a.id_animal|string }}>{{ a.nombre or 'Sin nombre' }} · {{ a.especie }} (#{{ a.id_animal }})</option>{% endfor %}</select></label>
 {{ input('fecha','Fecha de la atención','date',default=today) }}

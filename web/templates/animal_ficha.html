@@ -7,9 +7,21 @@
 <dt>Nacimiento</dt><dd>{{ a.fecha_nacimiento_aprox or '—' }}</dd><dt>Color</dt><dd>{{ a.color or '—' }}</dd>
 <dt>Señas</dt><dd>{{ a.senas or '—' }}</dd><dt>Madre</dt><dd>{{ a.madre or '—' }}</dd>
 <dt>Rescatado en</dt><dd>{{ a.colonia }}, {{ a.municipio }}</dd>
-{% for k, v in sub.items() if k != 'id_animal' %}<dt>{{ k.replace('_',' ') }}</dt><dd>{% if v is none %}—{% elif v is sameas true %}Sí{% elif v is sameas false %}No{% else %}{{ v }}{% endif %}</dd>{% endfor %}</dl>
+{% if sub and a.especie == 'perro' %}
+<dt>Tamaño</dt><dd>{{ sub.tamano }}</dd>
+<dt>Nivel de energía</dt><dd>{{ sub.nivel_energia }}</dd>
+<dt>Apto con niños</dt><dd>{{ 'Sí' if sub.apto_con_ninos else 'No' }}</dd>
+{% elif sub and a.especie == 'gato' %}
+{% for prueba, resultado in [('FIV', sub.resultado_fiv), ('FeLV', sub.resultado_felv)] %}
+<dt>Prueba {{ prueba }}</dt><dd>{{ 'Sin dato' if resultado is none else 'Positivo' if resultado else 'Negativo' }}</dd>
+{% endfor %}
+{% elif sub %}
+<dt>Descripción de la especie</dt><dd>{{ sub.descripcion_especie }}</dd>
+{% if sub.cuidados_especiales %}<dt>Cuidados especiales</dt><dd>{{ sub.cuidados_especiales }}</dd>{% endif %}
+{% endif %}</dl>
 {% if rol != 'consulta' %}<div class="acc">
 <a class="btn" href="{{ url_for('nueva_atencion',animal=a.id_animal) }}">Registrar atención</a>
+<a class="btn sec" href="{{ url_for('nueva_atencion',animal=a.id_animal,tipo='vacunacion') }}">Registrar vacunación</a>
 {% if estancia %}<a href="{{ url_for('registro_form',table='estancia',action='editar',**estancia) }}">Registrar salida del hogar</a>
 {% elif not adopcion_vigente %}<a href="{{ url_for('registro_form',table='estancia',action='nuevo',animal=a.id_animal) }}">Asignar hogar temporal</a>{% endif %}</div>
 {% if adopcion_vigente %}<p>Este animal tiene una adopción vigente. <a href="{{ url_for('registros',table='adopcion') }}">Ver adopciones</a></p>

@@ -1,17 +1,11 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{% block t %}HuellaRed{% endblock %}</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="{{ url_for('static', filename='favicon.svg') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='bootstrap-grid.min.css') }}">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&display=swap">
-<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}"></head><body>
+<link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='navigation.css') }}">
+<script defer src="{{ url_for('static', filename='navigation.js') }}"></script></head><body>
 <div class="app">
-<input type="checkbox" id="m"><label class="burger" for="m">☰ Menú</label>
-<aside class="side"><a class="brand" href="{{ url_for('panel') }}">{% include "_logo.html" %}<span>HuellaRed</span></a>
-<a class="nav {{ 'on' if request.path=='/panel' }}" href="{{ url_for('panel') }}">Panel</a>
-{% for slug,label in [('rescate','Rescates'),('animal','Animales'),('hogar_temporal','Hogares'),('adopcion','Adopciones')] %}
-<a class="nav {{ 'on' if active==slug }}" href="{{ url_for('modulo',slug=slug) }}">{{ label }}</a>{% endfor %}
-<a class="nav {{ 'on' if active=='salud' }}" href="{{ url_for('salud') }}">Salud</a>
-<a class="nav {{ 'on' if active=='reportes' }}" href="{{ url_for('reportes') }}">Reportes</a>
-{% for sec in ['Personas','Catálogos','Administración'] if menu.get(sec) %}
-<details {{ 'open' if section==sec }}><summary class="nav">{{ sec }}</summary>{% for p in menu[sec] %}
-<a class="nav {{ 'on' if module==p.slug }}" href="{{ url_for('modulo',slug=p.slug) }}">{{ p.titulo }}</a>{% endfor %}</details>{% endfor %}
-{% if rol %}<div class="yo"><b>{{ session.usuario }}</b> · {{ rol_nombre }}<br><a href="{{ url_for('logout') }}">Cerrar sesión</a></div>{% endif %}</aside>
+{% include "_navigation.html" %}
 <main>{% for m in get_flashed_messages() %}<p class="aviso">{{ m }}</p>{% endfor %}{% block c %}{% endblock %}</main></div></body></html>

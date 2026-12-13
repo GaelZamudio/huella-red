@@ -1,0 +1,46 @@
+{% macro icon(name) -%}
+<svg class="menu-icon" aria-hidden="true" focusable="false"><use href="{{ url_for('static', filename='navigation-icons.svg') }}#{{ name }}"></use></svg>
+{%- endmacro %}
+{% macro item(label, href, selected, glyph=none) -%}
+<a class="nav{{ ' on' if selected }}" href="{{ href }}"{% if selected %} aria-current="page"{% endif %}>
+  {% if glyph %}{{ icon(glyph) }}{% endif %}<span>{{ label }}</span>
+</a>
+{%- endmacro %}
+
+<header class="mobile-menu-bar">
+  <a class="brand" href="{{ url_for('panel') }}">{% include "_logo.html" %}<span>HuellaRed</span></a>
+  <button id="open-navigation" type="button" aria-haspopup="dialog" aria-controls="navigation-drawer">{{ icon('list') }} Menú</button>
+</header>
+<dialog id="navigation-drawer" aria-label="Menú principal"></dialog>
+<aside class="side navigation-rail">
+  <header class="navigation-brand">
+    <a class="brand" href="{{ url_for('panel') }}">{% include "_logo.html" %}<span>HuellaRed</span></a>
+    <button id="close-navigation" type="button" aria-label="Cerrar menú">{{ icon('x-lg') }}</button>
+  </header>
+  <nav aria-label="Navegación principal">
+    {{ item('Panel', url_for('panel'), active == 'panel', 'grid-1x2') }}
+    {% for slug, label, glyph in [('rescate','Rescates','geo-alt'),('animal','Animales','heart'),('hogar_temporal','Hogares','house-door'),('adopcion','Adopciones','people')] %}
+    {{ item(label, url_for('modulo', slug=slug), active == slug, glyph) }}
+    {% endfor %}
+    {{ item('Salud', url_for('salud'), active == 'salud', 'clipboard2-pulse') }}
+    {{ item('Reportes', url_for('reportes'), active == 'reportes', 'bar-chart') }}
+    <div class="navigation-groups">
+      {% set current = module or request.endpoint %}
+      {% for sec, glyph in [('Personas','person-vcard'),('Catálogos','collection'),('Administración','shield-lock')] if menu.get(sec) %}
+      <details{% if section == sec or current in menu[sec]|map(attribute='slug') %} open{% endif %}>
+        <summary class="nav">{{ icon(glyph) }}<span>{{ sec }}</span></summary>
+        {% for p in menu[sec] %}
+        {{ item(p.titulo, url_for('modulo', slug=p.slug), current == p.slug) }}
+        {% endfor %}
+      </details>
+      {% endfor %}
+    </div>
+  </nav>
+  {% if rol %}
+  <footer class="navigation-account">
+    <span class="account-initial" aria-hidden="true">{{ session.usuario|first|upper }}</span>
+    <div><strong>{{ session.usuario }}</strong><small>{{ rol_nombre }}</small></div>
+    <a href="{{ url_for('logout') }}" aria-label="Cerrar sesión" title="Cerrar sesión">{{ icon('box-arrow-right') }}</a>
+  </footer>
+  {% endif %}
+</aside>

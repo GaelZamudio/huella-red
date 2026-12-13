@@ -141,6 +141,8 @@ def registros(table):
     title = access(table)
     q = request.args.get("q", "").strip()
     offset = max(0, request.args.get("pagina", 1, type=int) - 1) * 50
+    if table == "hogar_temporal":
+        return foster_directory(q, offset)
     with conectar() as conn:
         rows = conn.execute(sql.SQL(
             "SELECT r.* FROM {} AS r WHERE strpos(lower(r::text), lower(%s)) > 0 "
@@ -151,6 +153,39 @@ def registros(table):
                            keys=KEYS[table], create_view=CREATE_VIEWS.get(table),
                            allow_create=table not in SUBTYPES, allow_delete=can_delete(table),
                            related={k: TITLES[k] for k, parent in PARENTS.items() if parent == table})
+
+
+def foster_directory(q, offset):
+    species = request.args.get("especie", "")
+    available = request.args.get("cupo") == "libre"
+    if species and species not in CHOICES["especie"]:
+        abort(400)
+    with conectar() as conn:
+        totals = conn.execute("""
+            SELECT count(*) AS activos, coalesce(sum(h.capacidad_max), 0) AS capacidad,
+                   (SELECT count(*) FROM estancia e JOIN hogar_temporal t USING (id_hogar)
+                    WHERE t.activo AND e.fecha_fin IS NULL) AS ocupados
+            FROM hogar_temporal h WHERE h.activo
+        """).fetchone()
+        rows = conn.execute("""
+            SELECT h.*, z.colonia, z.municipio,
+                   concat_ws(' ', p.nombres, p.ap_paterno, p.ap_materno) AS responsable,
+                   ocupacion.ocupados, admision.especies
+            FROM hogar_temporal h JOIN zona z USING (id_zona) JOIN persona p USING (id_persona)
+            CROSS JOIN LATERAL (SELECT count(*) AS ocupados FROM estancia e
+                WHERE e.id_hogar = h.id_hogar AND e.fecha_fin IS NULL) ocupacion
+            CROSS JOIN LATERAL (SELECT array_agg(s.especie::text ORDER BY s.especie) AS especies
+                FROM hogar_especie s WHERE s.id_hogar = h.id_hogar) admision
+            WHERE strpos(lower(concat_ws(' ', h::text, z.colonia, z.municipio,
+                         p.nombres, p.ap_paterno, p.ap_materno)), lower(%(q)s)) > 0
+              AND (NOT %(available)s OR (h.activo AND ocupacion.ocupados < h.capacidad_max))
+              AND (%(species)s::text = '' OR admision.especies IS NULL OR %(species)s = ANY(admision.especies))
+            ORDER BY h.activo DESC, (h.capacidad_max - ocupacion.ocupados) DESC, h.id_hogar DESC
+            LIMIT 51 OFFSET %(offset)s
+        """, dict(q=q, available=available, species=species, offset=offset)).fetchall()
+    return render_template("hogares.html", rows=rows[:50], more=len(rows) > 50,
+                           page=offset // 50 + 1, totals=totals, q=q, available=available,
+                           species=species, options=CHOICES["especie"], allow_delete=can_delete("hogar_temporal"))
 
 
 def fields_for(conn, table, editing):
