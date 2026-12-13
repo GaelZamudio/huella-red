@@ -23,6 +23,8 @@ Open [HuellaRed on localhost](http://localhost:8000). The `postgres` and `web` s
 
 ## Walk through the demo
 
+A fresh installation loads the demo records once. Restarting Compose or upgrading an existing database preserves edits and deletions. If the first seed run fails, PostgreSQL rolls it back and the next run can retry.
+
 When upgrading from role-based sign-in, add the bootstrap settings to your existing `.env` before rebuilding. The initializer creates the first administrator only when the account table is empty. Subsequent starts preserve accounts and password hashes. **Usuarios y roles** lets administrators create and deactivate accounts. Deactivation takes effect on the user's next protected request. Each signed-in user's assigned role selects the PostgreSQL identity for domain queries.
 
 1. Sign in with the bootstrap administrator, open **Administración → Usuarios y roles**, and create a personal **Operación** account. Sign out and use that account for the walkthrough.

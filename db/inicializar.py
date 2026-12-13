@@ -53,6 +53,8 @@ def preparar():
         conn.execute("SELECT pg_advisory_xact_lock(4052026)")
         conn.execute("CREATE SCHEMA IF NOT EXISTS huellared_control")
         conn.execute("REVOKE ALL ON SCHEMA huellared_control FROM PUBLIC")
+        conn.execute("""CREATE TABLE IF NOT EXISTS huellared_control.semillas_pendientes (
+                        nombre text PRIMARY KEY)""")
         conn.execute("""CREATE TABLE IF NOT EXISTS huellared_control.migraciones (
                         archivo text PRIMARY KEY, sha256 text NOT NULL,
                         aplicado_en timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
@@ -72,6 +74,8 @@ def preparar():
             else:
                 # El gestor de arranque controla una sola transacción.
                 conn.execute(re.sub(r"(?m)^\s*(BEGIN|COMMIT);\s*$", "", contenido))
+                if nombre == "esquema.sql":
+                    conn.execute("INSERT INTO huellared_control.semillas_pendientes VALUES ('demo')")
                 print(f"Aplicado: {nombre}")
             conn.execute(
                 "INSERT INTO huellared_control.migraciones(archivo, sha256) VALUES (%s, %s)",
