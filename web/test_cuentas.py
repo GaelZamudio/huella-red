@@ -9,6 +9,26 @@ from werkzeug.security import check_password_hash
 
 @unittest.skipUnless(os.getenv("HUELLARED_TEST_DB") == "1", "Requires an isolated database")
 class AccountTest(unittest.TestCase):
+    def test_read_only_forms_and_logout(self):
+        from account_fixtures import use_test_role
+
+        client = app.test_client()
+        token = uuid4().hex
+        with client.session_transaction() as s:
+            use_test_role(s, "consulta")
+            s["_csrf"] = token
+        for path in ("/m/animal/nuevo", "/rescate/nuevo"):
+            self.assertEqual(client.get(path).status_code, 403)
+            self.assertEqual(client.post(path, data={"_csrf": token}).status_code, 403)
+        self.assertEqual(client.get("/logout").status_code, 405)
+        self.assertEqual(client.post("/logout").status_code, 400)
+        panel = client.get("/panel")
+        self.assertEqual(panel.status_code, 200)
+        self.assertTrue(panel.cache_control.no_store)
+        self.assertIn(b'action="/logout"', panel.data)
+        self.assertEqual(client.post("/logout", data={"_csrf": token}).location, "/login")
+        self.assertEqual(client.get("/panel").location, "/login")
+
     def post(self, client, path, **data):
         client.get("/login")
         with client.session_transaction() as s:

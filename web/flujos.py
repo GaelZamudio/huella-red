@@ -113,6 +113,8 @@ def animales():
 @app.route("/m/animal/nuevo", methods=["GET", "POST"])
 @login_requerido
 def animal_nuevo():
+    if session["rol"] not in ("app", "admin"):
+        abort(403)
     if request.method == "POST":
         f, nuevo = request.form, []
 

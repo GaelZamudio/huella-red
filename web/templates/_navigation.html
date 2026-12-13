@@ -40,7 +40,10 @@
   <footer class="navigation-account">
     <span class="account-initial" aria-hidden="true">{{ session.usuario|first|upper }}</span>
     <div><strong>{{ session.usuario }}</strong><small>{{ rol_nombre }}</small></div>
-    <a href="{{ url_for('logout') }}" aria-label="Cerrar sesión" title="Cerrar sesión">{{ icon('box-arrow-right') }}</a>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="_csrf" value="{{ csrf }}">
+      <button aria-label="Cerrar sesión" title="Cerrar sesión">{{ icon('box-arrow-right') }}</button>
+    </form>
   </footer>
   {% endif %}
 </aside>

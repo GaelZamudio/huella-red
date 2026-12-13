@@ -1,4 +1,13 @@
--- Datos ficticios de demostracion. Repetible (ON CONFLICT DO NOTHING).
+-- Only a freshly created schema requests demo data. Claim that request in
+-- the same transaction as the inserts so a failed load can be retried.
+\set ON_ERROR_STOP on
+BEGIN;
+WITH claimed AS (
+    DELETE FROM huellared_control.semillas_pendientes WHERE nombre = 'demo'
+    RETURNING nombre
+)
+SELECT EXISTS (SELECT FROM claimed) AS load_demo \gset
+\if :load_demo
 INSERT INTO zona (id_zona, colonia, municipio, entidad) VALUES
  (1,'Roma Norte','Cuauhtémoc','Ciudad de México'),(2,'Del Valle','Benito Juárez','Ciudad de México'),
  (3,'Santa Úrsula Coapa','Coyoacán','Ciudad de México') ON CONFLICT DO NOTHING;
@@ -29,3 +38,5 @@ INSERT INTO estancia (id_animal, id_hogar, id_persona, fecha_inicio) VALUES (2,1
 INSERT INTO solicitud_adopcion (id_animal, id_persona, fecha_solicitud, estado, observaciones) VALUES
  (1,3,'2026-11-10','pendiente','Tiene patio y experiencia con perros'),(3,4,'2026-11-12','pendiente',NULL),
  (6,3,'2026-11-14','pendiente','Busca un perro activo') ON CONFLICT DO NOTHING;
+\endif
+COMMIT;
