@@ -37,6 +37,8 @@ def main():
             if not re.fullmatch(r"[a-z0-9][a-z0-9_.-]{0,63}", username):
                 raise ValueError("Revisa BOOTSTRAP_ADMIN_USER.")
             password = required("BOOTSTRAP_ADMIN_PASSWORD")
+            if len(password) < 8 or not password.strip():
+                raise ValueError("BOOTSTRAP_ADMIN_PASSWORD debe tener al menos 8 caracteres y no ser solo espacios.")
             conn.execute("INSERT INTO public.cuenta (usuario, clave_hash, rol) VALUES (%s,%s,'admin')",
                          (username, generate_password_hash(password)))
         for usuario, rol, _ in USUARIOS:

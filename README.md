@@ -12,7 +12,7 @@ cd huella-red
 Copy-Item env.example .env
 ```
 
-Edit `.env` before starting the services. Choose a random `SECRET_KEY`, replace the example database passwords and set `BOOTSTRAP_ADMIN_USER` and `BOOTSTRAP_ADMIN_PASSWORD` for the first administrator. Set `COOKIE_SECURE=0` for local HTTP or `1` for HTTPS. The `HUELLARED_*_PASSWORD` variables configure the PostgreSQL accounts used by the web roles.
+Fill in the blank values in `.env` before starting the services. Generate a random `SECRET_KEY` with a password manager and use a different password for each PostgreSQL account. The `HUELLARED_*_PASSWORD` variables configure the database identities used by the web roles. Set `BOOTSTRAP_ADMIN_USER` and `BOOTSTRAP_ADMIN_PASSWORD` for the first administrator. Web passwords require at least eight characters. Use `COOKIE_SECURE=0` for local HTTP and `1` for HTTPS. Keep `.env` private.
 
 ```powershell
 docker compose up --build -d
